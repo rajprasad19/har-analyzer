@@ -142,6 +142,9 @@ tr.rp{cursor:pointer}tr.rp:hover td,tr.rp:focus-visible td{background:var(--pane
 tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
 #reps td.url{max-width:250px}#reps th{white-space:nowrap}#reps td.sts{line-height:1.9}
 @media (max-width:600px){#reps .opt{display:none}#reps th,#reps td{padding:6px 6px}#reps td.url{max-width:120px}#reps td.url small{display:none}}
+.chain.info{border-left-color:var(--info)}
+.ck>b{overflow-wrap:anywhere}
+@media (max-width:600px){.ck .hop .u small{display:none}}
 @media (max-width:600px){.hop{align-items:flex-start}.hop .u{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#hosts th,#hosts td{padding:6px 6px}#hosts td.host{max-width:118px}#hosts .opt{display:none}.filterbar{flex-wrap:wrap}.filterbar input{flex-basis:100%}.cors .hop .u{-webkit-line-clamp:3}}
 </style>
 </head>
@@ -149,7 +152,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 <div class="wrap">
   <header class="top">
     <div class="brand"><div class="mark">HAR</div><div><h1>HAR Analyzer</h1><p class="tag">Drop in a browser network export. See what failed, what was slow and the likely cause.</p></div></div>
-    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="csv" disabled title="Failed, slow, CORS-blocked and error-in-body requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
+    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body and dropped-cookie requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
   </header>
 
   <div class="grid">
@@ -185,14 +188,14 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
 function fmtB(b){if(b==null||b<0)return '—';if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1)+' KB';return (b/1048576).toFixed(2)+' MB'}
 function fmtMs(ms){if(ms==null||ms<0)return '—';return ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(2)+' s'}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function hdr(list,name){const h=(list||[]).find(x=>x.name.toLowerCase()===name);return h?h.value:''}
+function hdr(list,name){const h=(list||[]).find(x=>String(x?.name??'').toLowerCase()===name);return h?String(h.value??''):''}
 
 function typeOf(e){
   const mt=(e.response?.content?.mimeType||'').toLowerCase(),u=e.request.url.toLowerCase(),rt=(e._resourceType||'').toLowerCase();
@@ -211,7 +214,7 @@ function load(text){
   const t0=Math.min(...list.map(e=>Date.parse(e.startedDateTime)||0));
   entries=list.map((e,i)=>{const st=(Date.parse(e.startedDateTime)||t0)-t0;const u=(()=>{try{return new URL(e.request.url)}catch{return null}})();
     return {i,e,start:st,time:e.time??0,status:Math.max(0,Math.trunc(+e.response?.status||0)),method:e.request.method,url:e.request.url,host:u?.host||'',path:u?(u.pathname+(u.search||'')):e.request.url,type:typeOf(e),size:e.response?._transferSize??e.response?.bodySize??e.response?.content?.size??-1}});
-  hidCache=null;repCache=null;cacheMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
+  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true}
 
@@ -232,6 +235,11 @@ function analyze(){
   const rc=redirectChains().filter(c=>c.loop||c.n>=3).sort((p,q)=>(!!q.loop-!!p.loop)||q.n-p.n);
   const loops=rc.filter(c=>c.loop),longC=rc.filter(c=>!c.loop);
   if(loops.length){const c=loops[0];F.push(['bad',`${loops.length} redirect loop${loops.length>1?'s':''}`,`${shortU(c.loop)} redirected back to itself after ${c.loopAt} hop${c.loopAt>1?'s':''}, so the page never loads. Usually the login session isn't sticking (a cookie rejected for its domain or SameSite, or blocked third-party cookies) or two rules bounce between each other (http ↔ https, www ↔ bare domain, trailing slash). The chain is shown below.`])}
+  const ck=cookieIssues(),cd=ck.dropped;
+  if(cd.length){const c=cd[0],inLoop=cd.filter(y=>y.after?.kind==='loop').length,a4=cd.find(y=>y.after?.kind==='401');
+    F.push(['bad',`${cd.length} cookie${cd.length>1?'s':''} the browser will drop`,`First: ${ckName(c)} from ${c.x.method} ${shortU(c.x.url)}: ${c.probs.map(p=>p.short).join('; ')}. A dropped cookie is never stored, so the next request goes out without it.${c.after?.kind==='loop'?` It was set inside the redirect loop, which is why the login never sticks and the customer gets bounced straight back.${inLoop>1?` ${inLoop-1} more ${inLoop>2?'were':'was'} too.`:''}`:inLoop?` ${inLoop} of them ${inLoop>1?'were':'was'} set inside the redirect loop, which is why the login never sticks.`:''}${c.after?.kind==='401'?` The next call to ${shortU(entries[c.after.k].url)} got a 401 because it went out without it.`:a4?` A 401 on ${shortU(entries[a4.after.k].url)} followed ${ckName(a4)}.`:''} The fix is on the server that sends the Set-Cookie header, not in the customer's browser. Each one is listed under Cookies with the exact reason.`])}
+  else{const ce=ck.expired.filter(y=>y.after);if(ce.length){const c=ce[0],lp=c.after.kind==='loop';
+    F.push(['warn',`${ce.length} cookie${ce.length>1?'s':''} cleared right before ${lp?'a redirect loop':'a 401'}`,`${ckName(c)} from ${c.x.method} ${shortU(c.x.url)} arrived already expired, which deletes it from the browser. ${lp?'It was set inside the redirect loop':'A 401 on '+shortU(entries[c.after.k].url)+' followed'}. Expiring a cookie is normal on logout, but if this is the session cookie right after a login, it's the bug.`])}}
   if(auth.length)F.push(['warn',`${auth.length} auth failure${auth.length>1?'s':''} (401/403)`,`The session or token was rejected on ${by(auth)}. Likely an expired session, a missing permission or an SSO misconfiguration. Ask the customer to sign out and back in, then check their role.`]);
   const rp=repeatedGroups(),rw=rp.filter(g=>g.warn),rlg=rw.find(g=>g.rl);
   if(rl.length)F.push(['warn',`${rl.length} rate-limited request${rl.length>1?'s':''} (429)`,`The client is sending too many requests. Look for retry loops or a script hammering the API.`+(hdr(rl[0].e.response.headers,'retry-after')?` Retry-After: ${hdr(rl[0].e.response.headers,'retry-after')}s.`:'')+(rlg?` Here it's ${rlg.method} ${repShort(rlg)}, called ${rlg.n} times in ${repSpan(rlg)} (see Repeated requests).`:'')]);
@@ -252,7 +260,7 @@ function analyze(){
     F.push([ch.list.some(y=>y.fp||(y.full&&y.wire>=51200))?'warn':'info',`${n} static asset${n>1?'s':''} not cached well`,`Worst: ${nm(c)} ${c.why}. ${c.fp?`Its name has a content hash, so it's safe to cache for a year: Cache-Control: ${c.should}.`:`It should send Cache-Control: ${c.should}, or get a content hash in its name and be cached for a year.`}${ch.fullBytes>(c.full?c.wire:0)?` Across all ${n}, ${fmtB(ch.fullBytes)} is downloaded again on every visit.`:''} This is a common reason an app is "slow every time I open it" even on a good connection, and it's a server or CDN setting rather than a code change. What each one sent and should send is listed under Caching.`])}
   const mixed=entries.filter(x=>x.url.startsWith('http:'));if(mixed.length)F.push(['warn','Insecure http:// requests',`${mixed.length} request(s) over plain HTTP. Browsers may block these as mixed content.`]);
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch};
+  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck};
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -451,6 +459,80 @@ function chainHTML(c){
   return `<div class="chain ${c.loop?'bad':'warn'}"><b>${head}</b><span class="why">${why}</span><ol class="hops">${li}</ol></div>`;
 }
 
+// Cookies the browser will drop: every Set-Cookie (from the response headers, or the parsed response.cookies when the
+// headers were stripped) is checked the way Chrome checks it on arrival. Rejected: SameSite=None without Secure, Secure
+// over plain http, a Domain the response host isn't inside (or a bare top-level domain), the __Host- / __Secure- prefix
+// rules, Partitioned without Secure, and a name + value over 4 KB. A cookie that arrives already expired is a deletion:
+// it's listed, but only becomes a finding when trouble follows. Each one is linked to what came next: the redirect loop
+// it was set inside, or else the next 401 on the same site. Values are never shown. Doesn't depend on any threshold.
+const CKN={domain:'Domain',path:'Path',expires:'Expires','max-age':'Max-Age',secure:'Secure',httponly:'HttpOnly',samesite:'SameSite',partitioned:'Partitioned'};
+function bareHost(h){return String(h||'').toLowerCase().replace(/:\d+$/,'')}
+function isIP(h){return /^\d{1,3}(\.\d{1,3}){3}$/.test(h)||h.includes(':')}
+function domMatch(host,d){return host===d||(!isIP(host)&&host.endsWith('.'+d))}
+function siteOf(h){if(isIP(h))return h;const p=h.split('.');if(p.length<=2)return h;const n=p[p.length-1].length===2&&/^(co|com|net|org|gov|ac|edu|ne|or)$/.test(p[p.length-2])?3:2;return p.slice(-n).join('.')}
+function ckName(c){return c.name?c.name:'(no name)'}
+function parseSetCookie(line){
+  const parts=String(line).split(';'),first=parts.shift(),eq=first.indexOf('='),a={};
+  parts.forEach(p=>{const k=p.indexOf('='),key=(k<0?p:p.slice(0,k)).trim().toLowerCase(),v=k<0?'':p.slice(k+1).trim();if(key&&!(key in a))a[key]=v});
+  return {name:(eq<0?'':first.slice(0,eq)).trim(),value:(eq<0?first:first.slice(eq+1)).trim(),a,attrs:parts.map(s=>s.trim()).filter(Boolean).join('; ')};
+}
+function harCookie(c){
+  const a={};if(c.domain)a.domain=String(c.domain);if(c.path)a.path=String(c.path);if(c.expires)a.expires=String(c.expires);
+  if(c.secure)a.secure='';if(c.httpOnly)a.httponly='';if(c.sameSite)a.samesite=String(c.sameSite);
+  return {name:String(c.name??''),value:String(c.value??''),a,attrs:Object.entries(a).map(([k,v])=>CKN[k]+(v===''?'':'='+v)).join('; ')};
+}
+function cookieIssues(){
+  if(cookieMemo)return cookieMemo;const list=[],loops=redirectChains().filter(c=>c.loop);let checked=0;
+  const ord=entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i);
+  entries.forEach(x=>{const r=x.e.response;if(!r||!x.status)return;
+    let cs=(r.headers||[]).filter(h=>String(h?.name||'').toLowerCase()==='set-cookie').flatMap(h=>String(h.value??'').split('\n')).map(s=>s.trim()).filter(Boolean).map(parseSetCookie);
+    if(!cs.length&&Array.isArray(r.cookies))cs=r.cookies.filter(c=>c&&typeof c==='object'&&(c.name||c.value)).map(harCookie);
+    if(!cs.length)return;
+    let u;try{u=new URL(x.url)}catch{return}
+    const host=bareHost(u.hostname),local=host==='localhost'||host.endsWith('.localhost')||host==='127.0.0.1'||host==='[::1]';
+    cs.forEach(c=>{checked++;
+      const a=c.a,sec='secure' in a,ss=String(a.samesite||'').toLowerCase(),d=String(a.domain||'').trim().replace(/^\./,'').toLowerCase(),probs=[];
+      const P=(short,long)=>probs.push({short,long}),len=c.name.length+c.value.length;
+      if(len>4096)P('over 4 KB',`The name and value are ${len.toLocaleString('en-US')} bytes. Browsers drop cookies over 4 KB, which usually means a JWT or session blob has grown too big for a cookie.`);
+      if(ss==='none'&&!sec)P('SameSite=None without Secure','It says SameSite=None but isn\'t marked Secure. Chrome and Edge reject the whole cookie, so it\'s never stored. Add Secure (the site has to be on https).');
+      if(sec&&u.protocol==='http:'&&!local)P('Secure cookie over http://','It\'s marked Secure but came from a plain http:// response. Browsers won\'t let an insecure page set a Secure cookie, so it\'s dropped. Serve this over https.');
+      if(d){if(!d.includes('.')&&d!=='localhost'&&d!==host)P(`Domain=${d} is a top-level domain`,`Domain=${d} would cover every site under .${d}. Browsers refuse cookies scoped that widely.`);
+        else if(!domMatch(host,d))P(`Domain=${d} doesn't match ${host}`,`Domain=${d} doesn't cover ${host}. A server can only set cookies for its own host or a parent domain, so the browser rejects it. Usually a setting copied from another environment or domain.`)}
+      if(/^__host-/i.test(c.name)){const w=[];if(!sec)w.push('isn\'t Secure');if(a.path!=='/')w.push(a.path?'has Path='+a.path:'has no Path=/');if('domain' in a)w.push('sets Domain');
+        if(w.length)P('breaks the __Host- prefix rules',`The __Host- prefix requires Secure, Path=/ and no Domain, but this one ${w.length>1?w.slice(0,-1).join(', ')+' and '+w[w.length-1]:w[0]}. Browsers reject a __Host- cookie that breaks any of those.`)}
+      else if(/^__secure-/i.test(c.name)&&!sec)P('__Secure- without Secure','The __Secure- prefix requires the Secure attribute, which this one doesn\'t have, so it\'s rejected.');
+      if('partitioned' in a&&!sec)P('Partitioned without Secure','Partitioned (CHIPS) cookies must also be Secure. Chrome rejects this one.');
+      let expired=null;
+      if(!probs.length){
+        if('max-age' in a&&/^\s*-?\d+\s*$/.test(a['max-age'])){if(+a['max-age']<=0)expired='Max-Age='+a['max-age'].trim()}
+        else if(a.expires){const t=Date.parse(a.expires),now=Date.parse(hdr(r.headers,'date'))||Date.parse(x.e.startedDateTime);if(!isNaN(t)&&!isNaN(now)&&t<=now)expired='Expires='+a.expires}
+      }
+      if(!probs.length&&!expired)return;
+      const scope=h=>{h=bareHost(h);return domMatch(h,host)||(d&&domMatch(h,d))||siteOf(h)===siteOf(host)};
+      let after=null;const lc=loops.find(ch=>ch.hops.includes(x.i));
+      if(lc){const p=lc.hops.indexOf(x.i);after={kind:'loop',c:lc,k:lc.hops[p+1]??null}}
+      else{const n=ord.find(y=>y.i!==x.i&&(y.start>x.start||(y.start===x.start&&y.i>x.i))&&y.status===401&&scope(y.host));if(n)after={kind:'401',k:n.i}}
+      list.push({x,name:c.name,hasV:!!c.value,attrs:c.attrs,probs,expired,after});
+    });
+  });
+  list.sort((p,q)=>!!q.probs.length-!!p.probs.length||!!q.after-!!p.after||p.x.start-q.x.start||p.x.i-q.x.i);
+  return cookieMemo={list,checked,dropped:list.filter(c=>c.probs.length),expired:list.filter(c=>c.expired)};
+}
+function cookieHTML(c){
+  const x=c.x,bad=!!c.probs.length,pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',pth=u=>{try{const y=new URL(u);return esc(y.pathname+y.search)}catch{return esc(u)}};
+  const hop=(y,arr,tag)=>`<li class="hop" data-i="${y.i}" tabindex="0" title="${esc(y.url)}"><span class="arr">${arr}</span><span class="pill ${pc(y.status)}">${y.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(y.method)}</b> <small>${esc(y.host)}</small> ${pth(y.url)}</span>${tag}</li>`;
+  const items=bad?c.probs.map(p=>`<li><span class="pill bad">✕</span><span>${esc(p.long)}</span></li>`).join(''):`<li><span class="pill info">expired</span><span>${esc(clip(c.expired,80))} is already in the past, so this deletes ${esc(ckName(c))} instead of setting it. That's normal on logout. Right after a login, it's the bug.</span></li>`;
+  let tail='';if(c.after){const k=c.after.k;
+    if(c.after.kind==='401')tail=hop(entries[k],'↳','<span class="pill bad">401 after</span>');
+    else tail=k!==null?hop(entries[k],'↳','<span class="pill bad">redirect loop</span>'):`<li class="hop ghost"><span class="arr">↳</span><span class="pill bad">redirect loop</span><span class="u">${esc(c.after.c.tail?shortU(c.after.c.tail):'continues')}</span></li>`}
+  const why=bad?'Rejected when it arrived, so it was never stored.':'Arrived already expired, so the browser deletes it.';
+  const after=c.after?(c.after.kind==='loop'?' It was set inside a redirect loop.':' The next 401 on this site is shown below.'):'';
+  return `<div class="chain ${bad?'bad':'info'} ck"><b>${bad?'Cookie dropped':'Cookie cleared'} · <span class="mono">${esc(ckName(c))}</span></b><span class="why">${why}${after}</span>
+  <ul class="probs">${items}</ul>
+  <ol class="hops">${hop(x,'•','<span class="pill">set it</span>')}${tail}</ol>
+  <span class="lbl">Set-Cookie (value hidden)</span><pre class="out">${esc(clip((c.name?c.name+'=':'')+(c.hasV?'•••':'')+(c.attrs?'; '+c.attrs:''),300))}</pre></div>`;
+}
+
 // One row per host: request count, failures (4xx/5xx/status 0), error rate and summed request time. Worst hosts first.
 function hostStats(){
   const m=new Map();
@@ -567,6 +649,7 @@ function render(){
   ${a.cf.length?`<h3 class="sec">CORS preflights · ${a.cf.length} failed of ${a.cors.length}</h3><div class="chains">${a.cf.map(corsHTML).join('')}</div>`:''}
   ${a.hid.length?`<h3 class="sec">Errors inside 2xx responses · ${a.hid.length}</h3><div class="chains">${a.hid.slice(0,10).map(hidHTML).join('')}</div>${a.hid.length>10?`<p class="note" style="margin:-6px 0 14px">Showing the first 10 of ${a.hid.length}. All of them are in the CSV.</p>`:''}`:''}
   ${a.rc.length?`<h3 class="sec">Redirect chains · ${a.rc.length}</h3><div class="chains">${a.rc.map(chainHTML).join('')}</div>`:''}
+  ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
   ${a.rp.length?`<h3 class="sec">Repeated requests · ${a.rp.length}</h3>${repHTML(a.rp)}`:''}
   ${a.sz.list.length?`<h3 class="sec">Size &amp; compression · ${a.sz.list.length}</h3>${sizeHTML(a.sz)}`:''}
   ${a.ch.list.length?`<h3 class="sec">Caching · ${a.ch.list.length} of ${a.ch.checked} static asset${a.ch.checked>1?'s':''}</h3>${cacheHTML(a.ch)}`:''}
@@ -628,6 +711,8 @@ function summary(){
   if(a.cf.length){L.push('','**CORS preflight failures**');a.cf.slice(0,5).forEach(c=>{const b=c.blocked!==null?entries[c.blocked]:null;L.push(`- \`OPTIONS ${U(c.x)}\` for ${c.reqM||'?'} from ${c.origin||'unknown origin'}: ${c.probs.map(p=>p.short).join('; ')}. ${b?(b.status===0?'Blocked the '+b.method+' (status 0)':'The '+b.method+' got '+b.status):'The '+(c.reqM||'real request')+' was never sent'}. Needs: ${c.fix.map(l=>l.startsWith('HTTP/')?'a 204 status':l).join(' / ')}`)})}
   if(a.hid.length){L.push('','**Errors inside 2xx responses**');a.hid.slice(0,10).forEach(h=>L.push(`- \`${h.x.status} ${h.x.method} ${U(h.x)}\`${h.op?' ('+(h.gql?'GraphQL ':'')+h.op+')':''} at ${h.x.e.startedDateTime}: ${h.items.slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,200)+(it.path?' (at '+it.path+')':'')).join('; ')}${h.items.length>3?'; +'+(h.items.length-3)+' more':''}${hdr(h.x.e.response?.headers,'x-request-id')?' (request id '+hdr(h.x.e.response.headers,'x-request-id')+')':''}`));if(a.hid.length>10)L.push(`- …and ${a.hid.length-10} more`)}
   if(a.rc.length){const RU=u=>red?shortU(u):u;L.push('','**Redirect chains**');a.rc.slice(0,5).forEach(c=>{const hs=c.urls.slice(0,12).map(u=>'`'+RU(u)+'`');L.push(`- ${c.loop?'Loop, repeats after '+c.loopAt+' hop'+(c.loopAt>1?'s':''):c.n+' redirects'}: ${hs.join(' → ')}${c.urls.length>12?' → …':''}`)})}
+  const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
+  if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
   if(a.rp.length){L.push('','**Repeated requests**');a.rp.slice(0,5).forEach(g=>L.push(`- \`${g.method} ${red?repShort(g):g.key}\` ×${g.n} in ${repSpan(g)} (${g.statuses.map(([s,c])=>(s||'ERR')+(c>1?' ×'+c:'')).join(', ')}): ${REP_LBL[g.kind]}`));if(a.rp.length>5)L.push(`- …and ${a.rp.length-5} more`)}
   if(a.slowL.length){L.push('','**Slowest requests**');a.slowL.sort((p,q)=>q.time-p.time).slice(0,5).forEach(x=>L.push(`- \`${x.method} ${U(x)}\`: ${fmtMs(x.time)} (server wait ${fmtMs(x.e.timings?.wait)})`))}
   if(a.sz.list.length){L.push('','**Large or uncompressed responses**');a.sz.list.slice(0,5).forEach(z=>L.push(`- \`${U(z.x)}\`: ${fmtB(z.dec)}${z.wire>0&&z.wire!==z.dec?', '+fmtB(z.wire)+' on the wire':''}, ${z.comp?'compressed ('+(z.enc||'yes')+')':z.unc?'no compression, ~'+fmtB(z.save)+' likely saved by gzip/br':'binary'}`));if(a.sz.unc.length)L.push(`- Enabling compression would likely save ~${fmtB(a.sz.save)} in total`)}
@@ -638,11 +723,12 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap){
+function findingOf(x,slowSet,cmap,hmap,kmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
   const hb=hmap?.get(x.i);if(hb)r.push('Error in '+s+' body'+(hb[0].op?' ('+hb[0].op+')':'')+': '+hb.flatMap(h=>h.items).slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,160)).join('; '));
+  const kb=kmap?.get(x.i);if(kb)r.push('Cookie dropped: '+kb.map(c=>ckName(c)+' ('+c.probs.map(p=>p.short).join(', ')+')').join('; '));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -650,10 +736,11 @@ function issuesCSV(){
   const a=analyze(),red=$('#redact').value==='1',slowSet=new Set(a.slowL),cmap=new Map();
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait;
-    return [findingOf(x,slowSet,cmap,hmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',hdr(rh,'x-request-id')||hdr(rh,'cf-ray'),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',hdr(rh,'x-request-id')||hdr(rh,'cf-ray'),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -671,17 +758,17 @@ function makeSample(){
   const mk=(method,url,status,mime,size,tm,extra={})=>{off+=extra.gap??40;const timings={blocked:2,dns:extra.dns||-1,connect:extra.conn||-1,ssl:extra.ssl||-1,send:1,wait:tm.wait,receive:tm.recv};
     const time=Object.values(timings).reduce((s,v)=>s+(v>0?v:0),0),wire=extra.enc?extra.wire:size;
     return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0',...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:'application/json',text:extra.post}}:{})},
-      response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire},
+      response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire},
       cache:{},timings,serverIPAddress:extra.ip||'104.18.22.61',_resourceType:extra.rt||''}};
   const E=[
-    mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310}),
+    mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),
     // The main bundle is 1.8 MB and the app server sends it (and the CSS) without gzip or br. Both are fingerprinted, yet the
     // bundle is sent with no-store and the CSS is only cached for 5 minutes, so returning visitors download them again.
     mk('GET','https://app.acmecloud.io/static/js/main.4f2a91.js',200,'application/javascript',1908520,{wait:38,recv:410},{rt:'script',resH:{'cache-control':'no-store'}}),
     mk('GET','https://app.acmecloud.io/static/css/app.9c1d.css',200,'text/css',48210,{wait:31,recv:14},{rt:'stylesheet',gap:4,resH:{'cache-control':'public, max-age=300',etag:'"9c1d-bc52"'}}),
     mk('GET','https://fonts.gstatic.com/s/inter/v13/inter-latin.woff2',200,'font/woff2',47220,{wait:22,recv:9},{dns:18,conn:20,ssl:26,rt:'font',resH:{'cache-control':'public, max-age=31536000','last-modified':'Tue, 12 Mar 2024 18:20:00 GMT'}}),
     mk('GET','https://app.acmecloud.io/static/img/logo.svg',200,'image/svg+xml',3120,{wait:24,recv:2},{rt:'image',gap:10,enc:'gzip',wire:1190,resH:{'cache-control':'public, max-age=86400',etag:'"logo-c30"'}}),
-    mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:142,recv:3},{dns:21,conn:29,ssl:38,rt:'fetch',gap:180,resH:{'x-request-id':'req_7Hc2KpX91'},body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
+    mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:142,recv:3},{dns:21,conn:29,ssl:38,rt:'fetch',gap:180,resH:{'x-request-id':'req_7Hc2KpX91'},sc:['acme_region=us-west-2; Domain=acmecloud.com; Path=/; Secure; SameSite=Lax'],body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
     // The header and the sidebar each fetch /v2/me on mount, so it goes out twice while the first is still in flight.
     mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:139,recv:3},{rt:'fetch',gap:22,resH:{'x-request-id':'req_7Hc2KpX93'},body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/projects?limit=50',200,'application/json',9412,{wait:388,recv:11},{rt:'fetch',enc:'gzip',wire:2210,resH:{'x-request-id':'req_7Hc2LmQ04'}}),
@@ -711,12 +798,13 @@ function makeSample(){
     // Avatar upload: the uploads host doesn't route OPTIONS at all (405, no CORS headers).
     mk('OPTIONS','https://uploads.acmecloud.io/v1/avatars',405,'text/plain',18,{wait:27,recv:1},{rt:'preflight',st:'Method Not Allowed',gap:500,dns:20,conn:26,ssl:35,ip:'104.18.24.12',reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'POST','access-control-request-headers':'authorization'},resH:{allow:'POST'},body:'Method Not Allowed'}),
     mk('POST','https://uploads.acmecloud.io/v1/avatars',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:4,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'multipart/form-data; boundary=----acme'}}),
-    mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,{wait:210,recv:8},{rt:'script',dns:44,conn:61,ip:'93.184.216.34'}),
-    // Customer clicks Reports and gets bounced through SSO and back again: a login redirect loop.
+    mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,{wait:210,recv:8},{rt:'script',dns:44,conn:61,ip:'93.184.216.34',sc:['lw_uid=8f3a2c91d4; Domain=legacy-widgets.net; Path=/; Max-Age=31536000; Secure; SameSite=None']}),
+    // Customer clicks Reports and gets bounced through SSO and back again: a login redirect loop. The callback sets the session
+    // cookie with SameSite=None but no Secure, so Chrome drops it and the next page sends the user back to log in.
     mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:48,recv:1},{rt:'document',st:'Found',gap:900,loc:'/login?next=%2Freports%2Fweekly'}),
     mk('GET','https://app.acmecloud.io/login?next=%2Freports%2Fweekly',302,'text/html',0,{wait:36,recv:1},{rt:'document',st:'Found',gap:60,loc:'https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback'}),
     mk('GET','https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback',302,'text/html',0,{wait:92,recv:1},{rt:'document',st:'Found',gap:50,dns:19,conn:24,ssl:33,ip:'104.18.23.9',loc:'https://app.acmecloud.io/auth/callback?code=c_9f2Kx1'}),
-    mk('GET','https://app.acmecloud.io/auth/callback?code=c_9f2Kx1',302,'text/html',0,{wait:118,recv:1},{rt:'document',st:'Found',gap:150,loc:'/reports/weekly'}),
+    mk('GET','https://app.acmecloud.io/auth/callback?code=c_9f2Kx1',302,'text/html',0,{wait:118,recv:1},{rt:'document',st:'Found',gap:150,loc:'/reports/weekly',sc:['acme_session=s%3A9f2Kx1.Qm8vT3yLr0; Path=/; HttpOnly; SameSite=None','__Host-acme_csrf=c4b1e8a7; Path=/; Secure; HttpOnly; SameSite=Lax']}),
     mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:44,recv:1},{rt:'document',st:'Found',gap:130,loc:'/login?next=%2Freports%2Fweekly'}),
     mk('GET','https://app.acmecloud.io/login?next=%2Freports%2Fweekly',302,'text/html',0,{wait:39,recv:1},{rt:'document',st:'Found',gap:60,loc:'https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback'}),
   ];
@@ -724,7 +812,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
-$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#closeDetail').onclick=()=>{$('#detailPanel').style.display='none';selected=-1;render()};
