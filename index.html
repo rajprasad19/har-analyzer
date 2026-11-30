@@ -145,6 +145,8 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .chain.info{border-left-color:var(--info)}
 .ck>b{overflow-wrap:anywhere}
 @media (max-width:600px){.ck .hop .u small{display:none}}
+#setup td.host{max-width:220px}#setup th{white-space:nowrap}
+@media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
 @media (max-width:600px){.hop{align-items:flex-start}.hop .u{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#hosts th,#hosts td{padding:6px 6px}#hosts td.host{max-width:118px}#hosts .opt{display:none}.filterbar{flex-wrap:wrap}.filterbar input{flex-basis:100%}.cors .hop .u{-webkit-line-clamp:3}}
 </style>
 </head>
@@ -188,7 +190,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
@@ -214,7 +216,7 @@ function load(text){
   const t0=Math.min(...list.map(e=>Date.parse(e.startedDateTime)||0));
   entries=list.map((e,i)=>{const st=(Date.parse(e.startedDateTime)||t0)-t0;const u=(()=>{try{return new URL(e.request.url)}catch{return null}})();
     return {i,e,start:st,time:e.time??0,status:Math.max(0,Math.trunc(+e.response?.status||0)),method:e.request.method,url:e.request.url,host:u?.host||'',path:u?(u.pathname+(u.search||'')):e.request.url,type:typeOf(e),size:e.response?._transferSize??e.response?.bodySize??e.response?.content?.size??-1}});
-  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
+  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true}
 
@@ -252,6 +254,7 @@ function analyze(){
   if(longC.length){const c=longC[0];F.push(['warn',`${longC.length} long redirect chain${longC.length>1?'s':''} (3+ hops)`,`${shortU(c.urls[0])} took ${c.n} redirects to reach ${shortU(c.urls[c.urls.length-1])}. Each hop is another round trip before anything renders, and long chains often hide a misconfigured rewrite. Point the first URL straight at the final one.`])}
   if(nf.length)F.push(['info',`${nf.length} not found (404)`,`Missing resources or a wrong API path: ${nf.slice(0,3).map(x=>x.path.split('?')[0]).join(', ')}${nf.length>3?'…':''}.`]);
   if(slowL.length)F.push(['warn',`${slowL.length} slow request${slowL.length>1?'s':''} (≥ ${fmtMs(slow)})`,`Slowest: ${slowL.slice().sort((a,b)=>b.time-a.time).slice(0,2).map(x=>x.path.split('?')[0]+' ('+fmtMs(x.time)+')').join(', ')}.`+(ttfb.length?` Most of that time is server wait (TTFB), so the backend is slow rather than the network.`:'')]);
+  const su=setupIssues(),suF=setupFinding(su);if(suF)F.push(suF);
   const sz=sizeIssues(),nm=z=>z.x.path.split('?')[0];
   if(sz.large.length){const z=sz.large[0],secs=(z.wire>0?z.wire:z.dec)*8/2e6;F.push(['warn',`${sz.large.length} large response${sz.large.length>1?'s':''} (≥ ${sz.kb} KB)`,`Biggest: ${nm(z)} at ${fmtB(z.dec)}${z.wire>0&&Math.abs(z.wire-z.dec)>1024?` (${fmtB(z.wire)} on the wire)`:''}, which takes about ${secs<10?secs.toFixed(1):Math.round(secs)} s to download on a 2 Mbps mobile connection before anything can use it.${sz.large.length>1?` Together the ${sz.large.length} large responses are ${fmtB(sz.large.reduce((s,y)=>s+y.dec,0))}.`:''} Check whether it's needed on first load and whether it can be split, paginated or, for images, resized.`])}
   if(sz.unc.length){const pct=Math.round(sz.save/sz.uncBytes*100);F.push([sz.save>=51200?'warn':'info',`${sz.unc.length} text response${sz.unc.length>1?'s':''} sent uncompressed`,`${sz.unc.length>1?'These were':'This was'} served with no gzip or br Content-Encoding. Turning compression on at the server or CDN would likely save about ${fmtB(sz.save)} of ${fmtB(sz.uncBytes)} (~${pct}%). Worst: ${sz.unc.slice(0,2).map(z=>nm(z)+' ('+fmtB(z.dec)+' → ~'+fmtB(z.dec-z.save)+')').join(', ')}. It's a config change, not a code change, and the cheapest fix for "slow on my connection".`])}
@@ -260,7 +263,7 @@ function analyze(){
     F.push([ch.list.some(y=>y.fp||(y.full&&y.wire>=51200))?'warn':'info',`${n} static asset${n>1?'s':''} not cached well`,`Worst: ${nm(c)} ${c.why}. ${c.fp?`Its name has a content hash, so it's safe to cache for a year: Cache-Control: ${c.should}.`:`It should send Cache-Control: ${c.should}, or get a content hash in its name and be cached for a year.`}${ch.fullBytes>(c.full?c.wire:0)?` Across all ${n}, ${fmtB(ch.fullBytes)} is downloaded again on every visit.`:''} This is a common reason an app is "slow every time I open it" even on a good connection, and it's a server or CDN setting rather than a code change. What each one sent and should send is listed under Caching.`])}
   const mixed=entries.filter(x=>x.url.startsWith('http:'));if(mixed.length)F.push(['warn','Insecure http:// requests',`${mixed.length} request(s) over plain HTTP. Browsers may block these as mixed content.`]);
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck};
+  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su};
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -540,6 +543,75 @@ function hostStats(){
   return [...m.values()].map(h=>({...h,rate:h.n?h.err/h.n:0})).sort((a,b)=>b.err-a.err||b.rate-a.rate||b.n-a.n||a.host.localeCompare(b.host));
 }
 
+// Connection setup: the time spent before the server starts working. Per request that's blocked (queued or stalled in the
+// browser), dns, the TCP connect and the TLS handshake. HAR 1.2 says connect includes ssl, but some tools log them separately,
+// so whichever reading adds up to the entry's total time is used. Per host: the worst DNS, connect, TLS and queue time, how many
+// new connections it opened, and setup as a share of its request time. Flagged: DNS ≥ 100 ms, connect ≥ 150 ms, TLS ≥ 250 ms,
+// queued ≥ 400 ms, more new connections than the protocol needs (3+ on HTTP/2 or 3, 7+ on HTTP/1.1, for a good share of its
+// requests), or setup ≥ 40% of the host's request time (and at least 300 ms). Doesn't depend on any threshold.
+const ST={dns:100,tcp:150,tls:250,queue:400},SPH=['queue','dns','tcp','tls'];
+const SLBL={queue:'queued in the browser',dns:'on the DNS lookup',tcp:'on the TCP connect',tls:'on the TLS handshake'};
+const SWHY={dns:'Slow DNS usually means a slow or far-away resolver, DNS filtering software, or a VPN sending lookups through the office.',
+  tcp:'A slow connect is round-trip latency: a VPN, a proxy, a distant region or lossy Wi-Fi.',
+  reuse:'New connections over and over mean keep-alive isn\'t working (a proxy or load balancer closing them, or Connection: close), so every call pays for setup again.',
+  queue:'Queued time means the browser was waiting for a free connection (HTTP/1.1 allows 6 per host) or an extension or proxy held the request.'};
+function phases(x){
+  const t=x.e.timings||{},v=k=>{const n=+t[k];return n>0?n:0};
+  const queue=v('blocked'),dns=v('dns'),con=v('connect'),tls=v('ssl'),send=v('send'),wait=v('wait'),recv=v('receive');
+  const s0=queue+dns+con+send+wait+recv,inc=tls>0&&con>=tls&&(!(x.time>0)||Math.abs(x.time-s0)<=Math.abs(x.time-(s0+tls)));
+  const tcp=inc?con-tls:con;
+  return {queue,dns,tcp,tls,send,wait,recv,setup:queue+dns+tcp+tls,fresh:con>0||tls>0};
+}
+function setupIssues(){
+  if(setupMemo)return setupMemo;const m=new Map(),tot={queue:0,dns:0,tcp:0,tls:0,send:0,wait:0,recv:0};
+  entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,fresh:0,max:{queue:0,dns:0,tcp:0,tls:0},setup:0,time:0,mux:false};
+    h.n++;m.set(x.host,h);if(!x.status)return;const p=phases(x);Object.keys(tot).forEach(k=>tot[k]+=p[k]);
+    h.setup+=p.setup;h.time+=p.setup+p.send+p.wait+p.recv;SPH.forEach(k=>{if(p[k]>h.max[k])h.max[k]=p[k]});
+    if(p.fresh){h.fresh++;if(/^(h2|h3|http\/[23])/i.test(String(x.e.response?.httpVersion||'')))h.mux=true}
+    m.set(x.host,h)});
+  const hosts=[...m.values()].filter(h=>h.setup>0||h.fresh).map(h=>{const probs=SPH.filter(k=>h.max[k]>=ST[k]);
+    h.share=h.time?h.setup/h.time:0;
+    if(h.mux?(h.fresh>=3&&h.fresh/h.n>=.25):(h.fresh>6&&h.fresh/h.n>=.5))probs.push('reuse');
+    if(h.setup>=300&&h.share>=.4)probs.push('share');
+    return {...h,probs}});
+  hosts.sort((p,q)=>!!q.probs.length-!!p.probs.length||q.probs.length-p.probs.length||q.setup-p.setup||p.host.localeCompare(q.host));
+  const setup=tot.queue+tot.dns+tot.tcp+tot.tls,all=setup+tot.send+tot.wait+tot.recv;
+  return setupMemo={hosts,flagged:hosts.filter(h=>h.probs.length),tot,setup,all,lookups:hosts.filter(h=>h.max.dns>0).length};
+}
+function setupLine(h){
+  const parts=SPH.filter(k=>h.probs.includes(k)).map(k=>fmtMs(h.max[k])+' '+SLBL[k]);
+  const ls=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';
+  return {parts,ls,reuse:h.probs.includes('reuse')?`${h.fresh} new connections for ${h.n} requests instead of reusing ${h.mux?'one (it\'s on HTTP/2)':'a few'}`:''};
+}
+function setupFinding(su){
+  if(!su.flagged.length){
+    if(su.lookups>=8)return ['info',`${su.lookups} hosts each needed their own DNS lookup and connection`,`Every new host costs a lookup, a TCP connect and a TLS handshake before its first byte. None of them was slow on its own, but together they add up on a slow or mobile connection. Fewer third-party hosts, or preconnect hints for the important ones, cut that.`];
+    return null}
+  const h=su.flagged[0],n=su.flagged.length,{parts,ls,reuse}=setupLine(h),name=h.host||'(no host)';
+  let d=parts.length?`Before the server did any work, ${name} spent ${ls(parts)}${reuse?', and it opened '+reuse:''}.`:reuse?`${name} opened ${reuse}.`:'';
+  if(h.probs.includes('share'))d+=` ${Math.round(h.share*100)}% of its request time was setup rather than the server working.`;
+  const why=[];if(h.probs.includes('dns'))why.push(SWHY.dns);if(h.probs.includes('tcp'))why.push(SWHY.tcp);
+  if(h.probs.includes('tls'))why.push(h.max.tcp>0&&h.max.tls>=2*h.max.tcp?'A handshake that much slower than the connect points to a corporate proxy or antivirus inspecting HTTPS.':'A slow handshake comes from that latency, or from a proxy or antivirus inspecting HTTPS.');
+  if(h.probs.includes('reuse'))why.push(SWHY.reuse);if(h.probs.includes('queue'))why.push(SWHY.queue);
+  d+=' '+why.join(' ')+' That time is spent before the request reaches the server, so it points at the customer\'s network or browser, not the API. Ask whether they\'re on a VPN, a corporate proxy or security software, and have them retry without it before escalating.';
+  d+=` Across the capture, setup took ${fmtMs(su.setup)} against ${fmtMs(su.tot.wait)} of server wait.${n>1?` ${n-1} more host${n>2?'s':''} under Connection setup.`:' The breakdown is under Connection setup.'}`;
+  return ['warn',n===1?`Slow connection setup on ${name}`:`Slow connection setup on ${n} hosts`,d.trim()];
+}
+function setupHTML(su){
+  const T=su.tot,all=su.all||1,MAX=15,pct=v=>Math.round(v/all*100);
+  const segs=[['blocked','queued',T.queue],['dns','DNS',T.dns],['connect','connect',T.tcp],['ssl','TLS',T.tls],['send','send',T.send],['wait','server wait',T.wait],['receive','download',T.recv]];
+  const cell=(h,k)=>h.max[k]>0?(h.max[k]>=ST[k]?`<span class="pill warn">${fmtMs(h.max[k])}</span>`:fmtMs(h.max[k])):'<span style="color:var(--dim)">—</span>';
+  const rows=su.hosts.slice(0,MAX).map(h=>{const {parts,ls,reuse}=setupLine(h),tip=h.probs.length?[parts.length?'Spent '+ls(parts):'',reuse?'Opened '+reuse:'',h.probs.includes('share')?Math.round(h.share*100)+'% of its time was setup':''].filter(Boolean).join(' · '):'Setup looks normal';
+    return `<tr class="h ${hostF===h.host?'sel':''}" data-h="${esc(h.host)}" tabindex="0" title="${esc((h.host||'(no host)')+' · '+tip+' · click to filter requests to this host')}"><td class="host">${h.host?esc(h.host):'<span style="color:var(--dim)">(no host)</span>'}</td><td class="num">${h.probs.includes('reuse')?`<span class="pill warn">${h.fresh}</span>`:h.fresh}</td><td class="num">${cell(h,'dns')}</td><td class="num">${cell(h,'tcp')}</td><td class="num">${cell(h,'tls')}</td><td class="num opt">${cell(h,'queue')}</td><td class="num opt">${h.probs.includes('share')?`<span class="pill warn">${Math.round(h.share*100)}%</span>`:Math.round(h.share*100)+'%'}</td></tr>`}).join('');
+  const sp=pct(su.setup),wp=pct(T.wait);
+  const verdict=su.setup>T.wait?' More time went to setup than to the server, so check the network path (VPN, proxy, resolver) first.':wp>=50?' Most of it is the server working, so overall slowness here is more likely the backend than the network.':'';
+  return `<div class="timing" role="img" aria-label="${esc(segs.filter(s=>s[2]>0).map(s=>s[1]+' '+fmtMs(s[2])).join(', '))}">${segs.map(([k,l,v])=>v>0?`<span title="${l} ${fmtMs(v)}" style="width:${v/all*100}%;background:${TCOL[k]}"></span>`:'').join('')}</div>
+  <div class="legend" style="margin-bottom:8px">${segs.filter(s=>s[2]>0).map(([k,l,v])=>`<span><i style="background:${TCOL[k]}"></i>${l} ${fmtMs(v)} (${pct(v)}%)</span>`).join('')}</div>
+  <p class="note" style="margin:0 0 10px">Across every request, setup (queued, DNS, connect, TLS) took ${fmtMs(su.setup)} (${sp}%) and server wait ${fmtMs(T.wait)} (${wp}%).${verdict}</p>
+  <div class="tablewrap hostwrap"><table id="setup"><thead><tr><th>Host</th><th class="num" title="Requests that opened a new connection">New conns</th><th class="num">DNS</th><th class="num">Connect</th><th class="num">TLS</th><th class="num opt">Queued</th><th class="num opt">Setup share</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note" style="margin:6px 0 14px">Worst single request per host. Highlighted: DNS ≥ ${ST.dns} ms, connect ≥ ${ST.tcp} ms, TLS ≥ ${ST.tls} ms, queued ≥ ${ST.queue} ms, more new connections than HTTP/2 or HTTP/1.1 needs, or setup ≥ 40% of the host's time. Click a host to filter the request table to it.${su.hosts.length>MAX?` Showing ${MAX} of ${su.hosts.length}.`:''}</p>`;
+}
+
 // Size & compression: successful responses whose decoded size is over the "Large response" threshold, and text responses
 // (JS, CSS, JSON, HTML, XML/SVG, text/*) of 1 KB or more sent without gzip, br, zstd or deflate.
 // "Likely saving" uses typical gzip ratios per type, so it's an estimate rather than a measurement.
@@ -653,6 +725,7 @@ function render(){
   ${a.rp.length?`<h3 class="sec">Repeated requests · ${a.rp.length}</h3>${repHTML(a.rp)}`:''}
   ${a.sz.list.length?`<h3 class="sec">Size &amp; compression · ${a.sz.list.length}</h3>${sizeHTML(a.sz)}`:''}
   ${a.ch.list.length?`<h3 class="sec">Caching · ${a.ch.list.length} of ${a.ch.checked} static asset${a.ch.checked>1?'s':''}</h3>${cacheHTML(a.ch)}`:''}
+  ${a.su.hosts.length?`<h3 class="sec">Connection setup · ${a.su.flagged.length?a.su.flagged.length+' host'+(a.su.flagged.length>1?'s':'')+' flagged':'network vs server'}</h3>${setupHTML(a.su)}`:''}
   <h3 class="sec">Hosts · ${hs.length}</h3>
   <div class="tablewrap hostwrap"><table id="hosts"><thead><tr><th>Host</th><th class="num">Requests</th><th class="num">Errors</th><th class="num">Error rate</th><th class="num opt">Total time</th></tr></thead><tbody>${hs.map(h=>{const pc=h.err?(h.rate>=.5?'bad':'warn'):'ok';
     return `<tr class="h ${hostF===h.host?'sel':''}" data-h="${esc(h.host)}" tabindex="0" title="${hostF===h.host?'Click to show all hosts':'Click to filter requests to this host'}"><td class="host">${hostName(h.host)}</td><td class="num">${h.n}</td><td class="num">${h.err?`<span class="pill ${pc}">${h.err}</span>`:'<span style="color:var(--dim)">0</span>'}</td><td class="num">${Math.round(h.rate*100)}%</td><td class="num opt">${fmtMs(h.time)}</td></tr>`}).join('')}</tbody></table></div>
@@ -714,6 +787,7 @@ function summary(){
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
   if(a.rp.length){L.push('','**Repeated requests**');a.rp.slice(0,5).forEach(g=>L.push(`- \`${g.method} ${red?repShort(g):g.key}\` ×${g.n} in ${repSpan(g)} (${g.statuses.map(([s,c])=>(s||'ERR')+(c>1?' ×'+c:'')).join(', ')}): ${REP_LBL[g.kind]}`));if(a.rp.length>5)L.push(`- …and ${a.rp.length-5} more`)}
+  if(a.su.flagged.length){L.push('','**Slow connection setup**');a.su.flagged.slice(0,5).forEach(h=>{const {parts,ls,reuse}=setupLine(h);L.push(`- \`${h.host||'(no host)'}\`: ${[parts.length?ls(parts):'',reuse?'opened '+reuse:'',h.probs.includes('share')?Math.round(h.share*100)+'% of its request time was setup':''].filter(Boolean).join('; ')}`)});L.push(`- Across all requests: setup ${fmtMs(a.su.setup)} vs server wait ${fmtMs(a.su.tot.wait)}`)}
   if(a.slowL.length){L.push('','**Slowest requests**');a.slowL.sort((p,q)=>q.time-p.time).slice(0,5).forEach(x=>L.push(`- \`${x.method} ${U(x)}\`: ${fmtMs(x.time)} (server wait ${fmtMs(x.e.timings?.wait)})`))}
   if(a.sz.list.length){L.push('','**Large or uncompressed responses**');a.sz.list.slice(0,5).forEach(z=>L.push(`- \`${U(z.x)}\`: ${fmtB(z.dec)}${z.wire>0&&z.wire!==z.dec?', '+fmtB(z.wire)+' on the wire':''}, ${z.comp?'compressed ('+(z.enc||'yes')+')':z.unc?'no compression, ~'+fmtB(z.save)+' likely saved by gzip/br':'binary'}`));if(a.sz.unc.length)L.push(`- Enabling compression would likely save ~${fmtB(a.sz.save)} in total`)}
   if(a.ch.list.length){L.push('','**Static assets not cached well**');a.ch.list.slice(0,5).forEach(c=>L.push(`- \`${U(c.x)}\`${c.fp?' (hashed)':''}: sent \`${c.cc?'Cache-Control: '+c.cc:c.sent||'no Cache-Control'}\`, should send \`Cache-Control: ${c.should}\``));if(a.ch.list.length>5)L.push(`- …and ${a.ch.list.length-5} more`);if(a.ch.fullBytes)L.push(`- ${fmtB(a.ch.fullBytes)} is downloaded again on every visit`)}
@@ -768,7 +842,9 @@ function makeSample(){
     mk('GET','https://app.acmecloud.io/static/css/app.9c1d.css',200,'text/css',48210,{wait:31,recv:14},{rt:'stylesheet',gap:4,resH:{'cache-control':'public, max-age=300',etag:'"9c1d-bc52"'}}),
     mk('GET','https://fonts.gstatic.com/s/inter/v13/inter-latin.woff2',200,'font/woff2',47220,{wait:22,recv:9},{dns:18,conn:20,ssl:26,rt:'font',resH:{'cache-control':'public, max-age=31536000','last-modified':'Tue, 12 Mar 2024 18:20:00 GMT'}}),
     mk('GET','https://app.acmecloud.io/static/img/logo.svg',200,'image/svg+xml',3120,{wait:24,recv:2},{rt:'image',gap:10,enc:'gzip',wire:1190,resH:{'cache-control':'public, max-age=86400',etag:'"logo-c30"'}}),
-    mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:142,recv:3},{dns:21,conn:29,ssl:38,rt:'fetch',gap:180,resH:{'x-request-id':'req_7Hc2KpX91'},sc:['acme_region=us-west-2; Domain=acmecloud.com; Path=/; Secure; SameSite=Lax'],body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
+    // The customer is on a corporate VPN that resolves DNS through the office, inspects HTTPS and closes idle connections, so the
+    // first API call pays a slow lookup and handshake, and every notification poll below opens a brand new connection.
+    mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:142,recv:3},{dns:262,conn:156,ssl:341,rt:'fetch',gap:180,resH:{'x-request-id':'req_7Hc2KpX91'},sc:['acme_region=us-west-2; Domain=acmecloud.com; Path=/; Secure; SameSite=Lax'],body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
     // The header and the sidebar each fetch /v2/me on mount, so it goes out twice while the first is still in flight.
     mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:139,recv:3},{rt:'fetch',gap:22,resH:{'x-request-id':'req_7Hc2KpX93'},body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/projects?limit=50',200,'application/json',9412,{wait:388,recv:11},{rt:'fetch',enc:'gzip',wire:2210,resH:{'x-request-id':'req_7Hc2LmQ04'}}),
@@ -779,12 +855,12 @@ function makeSample(){
     mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),
     mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:''}),
     // The notification bell re-fetches on every render with a cache-busting ?_= param, until the API starts returning 429.
-    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732611',200,'application/json',58,{wait:66,recv:1},{rt:'fetch',gap:30,resH:{'x-request-id':'req_7Hc2Mx1Aa'},body:'{"unread":3}'}),
-    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732794',200,'application/json',58,{wait:63,recv:1},{rt:'fetch',gap:180,resH:{'x-request-id':'req_7Hc2Mx4Bc'},body:'{"unread":3}'}),
-    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732971',200,'application/json',58,{wait:70,recv:1},{rt:'fetch',gap:175,resH:{'x-request-id':'req_7Hc2Mx8Cd'},body:'{"unread":3}'}),
-    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733158',200,'application/json',58,{wait:64,recv:1},{rt:'fetch',gap:185,resH:{'x-request-id':'req_7Hc2MyB2e'},body:'{"unread":3}'}),
-    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733199',429,'application/json',96,{wait:61,recv:1},{rt:'fetch',st:'Too Many Requests',resH:{'retry-after':'30','x-request-id':'req_7Hc2N1wTs'},body:'{"error":{"code":"rate_limited","message":"Too many requests"}}'}),
-    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733321',429,'application/json',96,{wait:58,recv:1},{rt:'fetch',st:'Too Many Requests',gap:120,resH:{'retry-after':'30'}}),
+    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732611',200,'application/json',58,{wait:66,recv:1},{rt:'fetch',conn:158,ssl:352,gap:30,resH:{'x-request-id':'req_7Hc2Mx1Aa'},body:'{"unread":3}'}),
+    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732794',200,'application/json',58,{wait:63,recv:1},{rt:'fetch',conn:161,ssl:338,gap:180,resH:{'x-request-id':'req_7Hc2Mx4Bc'},body:'{"unread":3}'}),
+    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732971',200,'application/json',58,{wait:70,recv:1},{rt:'fetch',conn:149,ssl:366,gap:175,resH:{'x-request-id':'req_7Hc2Mx8Cd'},body:'{"unread":3}'}),
+    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733158',200,'application/json',58,{wait:64,recv:1},{rt:'fetch',conn:163,ssl:344,gap:185,resH:{'x-request-id':'req_7Hc2MyB2e'},body:'{"unread":3}'}),
+    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733199',429,'application/json',96,{wait:61,recv:1},{rt:'fetch',conn:155,ssl:349,st:'Too Many Requests',resH:{'retry-after':'30','x-request-id':'req_7Hc2N1wTs'},body:'{"error":{"code":"rate_limited","message":"Too many requests"}}'}),
+    mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733321',429,'application/json',96,{wait:58,recv:1},{rt:'fetch',conn:160,ssl:357,st:'Too Many Requests',gap:120,resH:{'retry-after':'30'}}),
     mk('GET','https://app.acmecloud.io/static/js/chunk-reports.11ab.js',200,'application/javascript',96420,{wait:41,recv:28},{rt:'script',enc:'br',wire:24870,resH:{'cache-control':'public, max-age=31536000, immutable'}}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/reports/weekly',200,'application/json',3120,{wait:1180,recv:6},{rt:'fetch',enc:'gzip',wire:1020,resH:{'x-request-id':'req_7Hc2P8kRr'}}),
     // Three calls that look green in DevTools but failed: a GraphQL resolver error, an invite rejected with success:false,
@@ -812,7 +888,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
-$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#closeDetail').onclick=()=>{$('#detailPanel').style.display='none';selected=-1;render()};
