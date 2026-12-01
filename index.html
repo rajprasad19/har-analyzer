@@ -147,6 +147,14 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 @media (max-width:600px){.ck .hop .u small{display:none}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
+.env .kv{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:7px 14px}
+.env .kv dd{word-break:normal;overflow-wrap:anywhere;min-width:0}
+.env dd>small{display:block;color:var(--dim);font-size:12px;margin-top:1px}
+.env dd>small.mono{font-size:11.5px}
+.env .exts{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:2px}
+.env .exts .pill{white-space:normal;overflow-wrap:anywhere}
+.env .hops{margin-top:5px}
+@media (max-width:600px){.env .kv{grid-template-columns:minmax(0,1fr);gap:0}.env .kv dd{margin-bottom:9px}.env .kv dd:last-child{margin-bottom:0}}
 @media (max-width:600px){.hop{align-items:flex-start}.hop .u{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#hosts th,#hosts td{padding:6px 6px}#hosts td.host{max-width:118px}#hosts .opt{display:none}.filterbar{flex-wrap:wrap}.filterbar input{flex-basis:100%}.cors .hop .u{-webkit-line-clamp:3}}
 </style>
 </head>
@@ -190,7 +198,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
@@ -216,7 +224,9 @@ function load(text){
   const t0=Math.min(...list.map(e=>Date.parse(e.startedDateTime)||0));
   entries=list.map((e,i)=>{const st=(Date.parse(e.startedDateTime)||t0)-t0;const u=(()=>{try{return new URL(e.request.url)}catch{return null}})();
     return {i,e,start:st,time:e.time??0,status:Math.max(0,Math.trunc(+e.response?.status||0)),method:e.request.method,url:e.request.url,host:u?.host||'',path:u?(u.pathname+(u.search||'')):e.request.url,type:typeOf(e),size:e.response?._transferSize??e.response?.bodySize??e.response?.content?.size??-1}});
-  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
+  const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+  harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
+  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true}
 
@@ -230,7 +240,7 @@ function analyze(){
   const ttfb=entries.filter(x=>(x.e.timings?.wait||0)>=Math.min(800,slow*.8));
   const by=a=>[...new Set(a.map(x=>x.host))].join(', ');
   if(s5.length)F.push(['bad',`${s5.length} server error${s5.length>1?'s':''} (5xx)`,`The server failed to handle these requests (${by(s5)}). That points to the backend, not the customer's browser. Escalate to engineering with the timestamps and request IDs.`]);
-  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')]);
+  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()]);
   if(cf.length){const c=cf[0],b=c.blocked!==null?entries[c.blocked]:null;F.push(['bad',`${cf.length} CORS preflight failure${cf.length>1?'s':''}`,`The preflight for ${c.reqM||'the request'} ${shortU(c.x.url)} from ${c.origin||'an unknown origin'} failed: ${c.probs.map(p=>p.short).join('; ')}. ${b&&b.status===0?`The browser then blocked the ${b.method} (status 0).`:b?`The ${b.method} that followed got ${b.status}.`:`The ${c.reqM||'real request'} was never sent.`} The API needs to ${c.need}.${cf.length>1?` ${cf.length-1} more below.`:''} The exact headers to return are listed under CORS preflights.`])}
   const hid=hiddenErrors();
   if(hid.length){const h=hid[0],st=[...new Set(hid.map(y=>y.x.status))].join('/'),gq=hid.some(y=>y.gql);F.push(['bad',`${hid.length} error${hid.length>1?'s':''} hidden inside ${st} response${hid.length>1?'s':''}`,`${hid.length>1?'These requests':'This request'} returned ${st}, so ${hid.length>1?'they don\'t':'it doesn\'t'} count as failed, but the JSON body says something went wrong. First: ${h.x.method} ${shortU(h.x.url)}${h.op?' ('+h.op+')':''}: "${clip(h.items[0].msg,140).replace(/[.!]+$/,'')}". This is often the real bug behind "the page loads but my data never shows up" or a button that silently does nothing. Escalate with the endpoint${gq?', the GraphQL operation':''} and the error message, not the status code.${hid.length>1?` ${hid.length-1} more below.`:''}`])}
@@ -565,7 +575,7 @@ function phases(x){
 function setupIssues(){
   if(setupMemo)return setupMemo;const m=new Map(),tot={queue:0,dns:0,tcp:0,tls:0,send:0,wait:0,recv:0};
   entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,fresh:0,max:{queue:0,dns:0,tcp:0,tls:0},setup:0,time:0,mux:false};
-    h.n++;m.set(x.host,h);if(!x.status)return;const p=phases(x);Object.keys(tot).forEach(k=>tot[k]+=p[k]);
+    h.n++;m.set(x.host,h);if(!x.status||isExt(x.url))return;const p=phases(x);Object.keys(tot).forEach(k=>tot[k]+=p[k]);
     h.setup+=p.setup;h.time+=p.setup+p.send+p.wait+p.recv;SPH.forEach(k=>{if(p[k]>h.max[k])h.max[k]=p[k]});
     if(p.fresh){h.fresh++;if(/^(h2|h3|http\/[23])/i.test(String(x.e.response?.httpVersion||'')))h.mux=true}
     m.set(x.host,h)});
@@ -633,7 +643,7 @@ function sizeInfo(x){
 }
 function sizeIssues(){
   const kb=Math.max(1,+$('#large').value||500),thr=kb*1024,list=[];
-  entries.forEach(x=>{if(!(x.status>=200&&x.status<300)||x.status===204||x.method==='HEAD')return;
+  entries.forEach(x=>{if(!(x.status>=200&&x.status<300)||x.status===204||x.method==='HEAD'||isExt(x.url))return;
     const z=sizeInfo(x),big=Math.max(z.dec,z.wire);
     z.large=big>=thr;z.unc=!!z.kind&&!z.comp&&z.dec>=1024;z.save=z.unc?Math.round(z.dec*SAVE[z.kind]):0;
     if(z.large||z.unc)list.push(z)});
@@ -683,7 +693,7 @@ function cachePolicy(x){
 }
 function cacheIssues(){
   if(cacheMemo)return cacheMemo;const seen=new Set(),list=[];let checked=0;
-  entries.forEach(x=>{if(!STATIC_T.has(x.type)||!(x.status>=200&&x.status<300)||x.status===204||String(x.method).toUpperCase()!=='GET')return;
+  entries.forEach(x=>{if(!STATIC_T.has(x.type)||!(x.status>=200&&x.status<300)||x.status===204||String(x.method).toUpperCase()!=='GET'||isExt(x.url))return;
     const k=normU(x.url)||x.url;if(seen.has(k))return;seen.add(k);checked++;
     const c=cachePolicy(x);if(c.kind)list.push(c)});
   list.sort((p,q)=>CRANK[p.kind]-CRANK[q.kind]||q.fp-p.fp||q.wire-p.wire||p.x.i-q.x.i);
@@ -697,6 +707,92 @@ function cacheHTML(ch){
     return `<tr class="z" data-i="${x.i}" tabindex="0" title="${esc(x.url+' · '+c.why)}"><td class="url"><span>${esc(fn)}</span><small>${esc(x.host+dir)}</small><span class="mpill">${pills}</span></td><td class="sts opt2">${pills}</td><td class="cc"><span class="sent">${c.sent?esc(clip(c.sent,90)):'(none)'}</span><span class="want">→ ${esc(c.should)}</span></td><td class="num opt">${fmtB(c.wire)}</td></tr>`}).join('');
   return `<div class="tablewrap hostwrap"><table id="cache"><thead><tr><th>Asset</th><th class="opt2">Problem</th><th>Cache-Control sent → should send</th><th class="num opt">Size</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note" style="margin:6px 0 14px">Checked ${ch.checked} static asset${ch.checked>1?'s':''} (JS, CSS, fonts, images). Files marked <span class="pill">hashed</span> have a content hash in the name, so a new build gets a new URL and they're safe to cache for a year. Anything else should be cached for at least an hour, ideally a day with an ETag so a stale copy is cheap to check. Click a row to see every header it sent.${ch.list.length>MAX?` Showing ${MAX} of ${ch.list.length}.`:''}</p>`;
+}
+
+// Environment: what the HAR says about the customer's setup, so the escalation doesn't have to ask them again. Browser and OS
+// come from the most common User-Agent request header (refined by Chrome's client hints when they were sent), the export tool
+// from log.creator, the page from log.pages or the first document request, the capture time from the earliest timestamp, and
+// extensions from chrome-extension:// / moz-extension:// requests or initiators plus requests Chrome marked
+// net::ERR_BLOCKED_BY_CLIENT (an ad blocker or extension stopped it). Extension files are left out of the size, caching and
+// connection checks, since they're served from disk. Doesn't depend on any threshold.
+const EXT_RE=/^(chrome-extension|moz-extension|safari-web-extension|safari-extension|ms-browser-extension|extension):\/\/([^/?#]+)/i;
+const EXT_KNOWN={cjpalhdlnbpafiamejdnhcphjbkeiagm:'uBlock Origin',gighmmpiobklfepjocnamgkkbiglidom:'AdBlock',cfhdojbkjhnklbpkdaibdccddilifddb:'Adblock Plus',pkehgijcmpdhfbdbbnkijodmdjhbjlgp:'Privacy Badger',kbfnbcaeplbcioakkpcpgfkobkghlhen:'Grammarly',hdokiejnpimakedhajhdlcegeplioahd:'LastPass',nngceckbapebfimnlniiiahkandclblb:'Bitwarden',aeblfdkhhhdcdjpifhhbdiojplfjncoa:'1Password',fmkadmapgofadopljbjfkapdkoienihi:'React Developer Tools'};
+const TOOLS=[[/^webinspector$/i,''],[/firefox/i,'Firefox DevTools'],[/webkit|safari/i,'Safari Web Inspector'],[/charles/i,'Charles Proxy'],[/fiddler/i,'Fiddler'],[/http ?toolkit/i,'HTTP Toolkit'],[/browsermob/i,'BrowserMob Proxy'],[/playwright/i,'Playwright'],[/puppeteer/i,'Puppeteer'],[/proxyman/i,'Proxyman']];
+const BLK={CLIENT:'an extension or ad blocker',ADMINISTRATOR:'a browser policy set by their IT team'};
+function isExt(u){return EXT_RE.test(String(u||''))}
+function blockedBy(x){const m=String(x.e.response?._error??x.e._error??'').match(/ERR_BLOCKED_BY_(CLIENT|ADMINISTRATOR)/i);return m?m[1].toUpperCase():''}
+function initURLs(it){
+  const out=[];if(!it||typeof it!=='object')return out;if(typeof it.url==='string')out.push(it.url);
+  let s=it.stack,d=0;while(s&&typeof s==='object'&&d++<20){(Array.isArray(s.callFrames)?s.callFrames:[]).forEach(f=>{if(typeof f?.url==='string')out.push(f.url)});s=s.parent}
+  return out;
+}
+function uaInfo(ua,ch){
+  const B=[[/\bEdg(?:e|A|iOS)?\/([\d.]+)/,'Edge'],[/\bOPR\/([\d.]+)/,'Opera'],[/\bSamsungBrowser\/([\d.]+)/,'Samsung Internet'],[/\bVivaldi\/([\d.]+)/,'Vivaldi'],[/\bElectron\/([\d.]+)/,'Electron app'],[/\bHeadlessChrome\/([\d.]+)/,'Headless Chrome'],[/\b(?:Firefox|FxiOS)\/([\d.]+)/,'Firefox'],[/\bCriOS\/([\d.]+)/,'Chrome'],[/\bChrome\/([\d.]+)/,'Chrome'],[/\bVersion\/([\d.]+).*\bSafari\//,'Safari']];
+  let name='',ver='',m;for(const [re,n] of B){m=ua.match(re);if(m){name=n;ver=m[1];break}}
+  if(name==='Chrome'&&/"Brave"/i.test(ch.brands||''))name='Brave';
+  ver=name==='Firefox'||name==='Safari'?ver.split('.').slice(0,2).join('.'):ver.split('.')[0];
+  const pf=String(ch.platform||'').replace(/"/g,''),pv=String(ch.pver||'').replace(/"/g,'');let os='',note='';
+  if(m=ua.match(/\b(iPhone|iPad|iPod)\b.*?\bOS (\d+(?:_\d+)*)/))os=(m[1]==='iPad'?'iPadOS ':'iOS ')+m[2].replace(/_/g,'.');
+  else if(m=ua.match(/\bAndroid (\d+(?:\.\d+)?)/))os='Android '+m[1];
+  else if(/\bCrOS\b/.test(ua))os='ChromeOS';
+  else if(m=ua.match(/\bWindows NT (\d+\.\d+)/)){
+    if(m[1]==='10.0'){const maj=parseInt(pv,10);if(pf==='Windows'&&maj>=13)os='Windows 11';else if(pf==='Windows'&&maj>0)os='Windows 10';else{os='Windows 10 or 11';note='Both report Windows NT 10.0 in the User-Agent'}}
+    else os={'6.3':'Windows 8.1','6.2':'Windows 8','6.1':'Windows 7'}[m[1]]||'Windows NT '+m[1]}
+  else if(m=ua.match(/\bMac OS X (\d+[_.]\d+(?:[_.]\d+)?)/)){const v=m[1].replace(/_/g,'.');
+    if(pf==='macOS'&&/^\d/.test(pv))os='macOS '+pv.split('.').slice(0,2).join('.').replace(/\.0$/,'');
+    else if(/^10\.15(\.7)?$/.test(v)){os='macOS';note='Browsers freeze the User-Agent at 10.15.7, so the exact version isn\'t in the HAR'}else os='macOS '+v}
+  else if(/\bLinux\b/.test(ua))os='Linux';else if(pf)os=pf;
+  const mobile=/\bMobi|\biPhone\b|\biPod\b/.test(ua)||ch.mobile==='?1',tablet=!mobile&&(/\biPad\b/.test(ua)||/\bAndroid\b/.test(ua));
+  return {name,ver,os,note,device:mobile?'mobile':tablet?'tablet':'desktop'};
+}
+function envInfo(){
+  if(envMemo)return envMemo;const uaC=new Map(),ch={},hi=harInfo||{creator:{},browser:{},pages:[],version:''};
+  const ext=new Map(),blocked=[],add=(m,x,how)=>{const k=m[1].toLowerCase()+'://'+m[2];const g=ext.get(k)||{id:m[2],name:EXT_KNOWN[m[2]]||'',req:0,init:0,xs:[]};g[how]++;g.xs.push(x.i);ext.set(k,g)};
+  entries.forEach(x=>{const H=x.e.request?.headers,ua=hdr(H,'user-agent').trim(),m=String(x.url).match(EXT_RE);
+    if(ua&&!m)uaC.set(ua,(uaC.get(ua)||0)+1);
+    [['brands','sec-ch-ua'],['platform','sec-ch-ua-platform'],['pver','sec-ch-ua-platform-version'],['mobile','sec-ch-ua-mobile']].forEach(([k,h])=>{if(!ch[k]){const v=hdr(H,h);if(v)ch[k]=v}});
+    if(m)add(m,x,'req');else{const n=initURLs(x.e._initiator).map(u=>String(u).match(EXT_RE)).find(Boolean);if(n)add(n,x,'init')}
+    if(blockedBy(x))blocked.push(x)});
+  const uas=[...uaC].sort((p,q)=>q[1]-p[1]),ua=uas[0]?.[0]||'',u=ua?uaInfo(ua,ch):null,lb=hi.browser;
+  let browser=u?.name?u.name+(u.ver?' '+u.ver:''):'';const fromLog=!browser&&!!lb.name;if(fromLog)browser=String(lb.name)+(lb.version?' '+lb.version:'');
+  const cn=String(hi.creator.name||'').trim(),cv=String(hi.creator.version||'').trim(),t=TOOLS.find(([re])=>re.test(cn));
+  const tool=t?(t[1]||(u&&/^(Edge|Opera|Brave|Vivaldi)$/.test(u.name)?u.name:'Chrome')+' DevTools'):'';
+  const p0=hi.pages[0],isU=s=>/^https?:\/\//i.test(String(s||'').trim());let page='',ptitle='';
+  if(p0&&isU(p0.title))page=String(p0.title).trim();
+  else{const d=entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i).find(x=>/^https?:/i.test(x.url)&&((x.e._resourceType||'').toLowerCase()==='document'||(!x.e._resourceType&&x.type==='doc')));if(d)page=d.url;if(p0&&typeof p0.title==='string'&&p0.title.trim())ptitle=p0.title.trim()}
+  const first=entries.reduce((a,x)=>x.start<a.start||(x.start===a.start&&x.i<a.i)?x:a,entries[0]),raw=String(first?.e.startedDateTime||'');
+  const ts=[Date.parse(raw),Date.parse(p0?.startedDateTime)].filter(n=>!isNaN(n)),at=ts.length?new Date(Math.min(...ts)).toISOString().slice(0,19).replace('T',' ')+' UTC':'';
+  const tz=raw.match(/T[\d:.]+([+-])(\d{2}):?(\d{2})$/),off=tz?'UTC'+tz[1]+tz[2]+':'+tz[3]:'';
+  const span=Math.max(0,...entries.map(x=>x.start+(x.time>0?x.time:0)));
+  return envMemo={browser,fromLog,u,ua,uaOthers:Math.max(0,uas.length-1),tool,creator:[cn,cv].filter(Boolean).join(' '),harVer:hi.version,page,ptitle,pages:hi.pages.length,at,off,span,
+    ext:[...ext.values()].sort((p,q)=>(q.req+q.init)-(p.req+p.init)||p.id.localeCompare(q.id)),blocked};
+}
+function envHTML(v){
+  const dim=s=>`<span style="color:var(--dim)">${s}</span>`,MAX=5,uHTML=x=>`<small>${esc(x.host)}</small> ${esc(x.path.split('?')[0])}`;
+  const extP=v.ext.map(g=>{const n=g.req+g.init;return `<span class="pill ${EXT_KNOWN[g.id]?'info':''}" title="${esc(g.id+' · '+(g.req?g.req+' file'+(g.req>1?'s':'')+' loaded':'')+(g.req&&g.init?', ':'')+(g.init?g.init+' request'+(g.init>1?'s':'')+' started by it':''))}">${esc(g.name||(g.id.length>14?g.id.slice(0,12)+'…':g.id))} · ${n}</span>`}).join('');
+  const bl=v.blocked.slice(0,MAX).map(x=>{const k=blockedBy(x);return `<li class="hop" data-i="${x.i}" tabindex="0" title="${esc(x.url+' · blocked by '+BLK[k])}"><span class="pill bad">${k==='CLIENT'?'blocked':'policy'}</span><span class="u">${esc(x.method)} ${uHTML(x)}</span></li>`}).join('')+(v.blocked.length>MAX?`<li class="hop more"><span class="u">${v.blocked.length-MAX} more</span></li>`:'');
+  const bk=[...new Set(v.blocked.map(blockedBy))];
+  const extTxt=v.ext.length||v.blocked.length?`${extP?`<div class="exts">${extP}</div>`:''}${v.ext.length?`<small>${v.ext.length} extension${v.ext.length>1?'s':''} loaded files or started requests on this page. Extensions can rewrite, slow down or block calls, so a retry in an incognito window with them off rules them out.</small>`:''}${v.blocked.length?`<small>${v.blocked.length} request${v.blocked.length>1?'s were':' was'} blocked by ${bk.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${bk.join(' / ')}) before leaving the browser:</small><ul class="hops">${bl}</ul>`:''}`
+    :dim('None seen')+'<small>Extensions only show up in a HAR when they load a file, start a request or block one.</small>';
+  return `<div class="chains"><div class="chain info env"><dl class="kv">
+  <dt>Browser</dt><dd>${v.browser?esc(v.browser):dim('Unknown')}${v.u?` <span class="pill">${v.u.device}</span>`:''}${v.ua?`<small class="mono" title="${esc(v.ua)}">${esc(clip(v.ua,240))}</small>`:''}${v.fromLog?'<small>From the HAR\'s log.browser; no User-Agent header was captured.</small>':''}${v.uaOthers?`<small>${v.uaOthers} other User-Agent${v.uaOthers>1?'s':''} in the capture (a service worker, webview or second browser).</small>`:''}</dd>
+  <dt>OS</dt><dd>${v.u?.os?esc(v.u.os):dim('Unknown')}${v.u?.note?`<small>${esc(v.u.note)}.</small>`:''}</dd>
+  <dt>Exported by</dt><dd>${v.tool?esc(v.tool):v.creator?esc(v.creator):dim('Not recorded')}${v.tool&&v.creator||v.harVer?`<small>${esc([v.tool?v.creator:'',v.harVer?'HAR '+v.harVer:''].filter(Boolean).join(' · '))}</small>`:''}</dd>
+  <dt>Page</dt><dd>${v.page?`<span class="mono">${esc(v.page)}</span>`:dim('Not recorded')}${v.ptitle?`<small>“${esc(clip(v.ptitle,120))}”</small>`:''}${v.pages>1?`<small>${v.pages} pages were loaded during the capture.</small>`:''}</dd>
+  <dt>Captured</dt><dd>${v.at?esc(v.at)+' · covers '+fmtMs(v.span):dim('No timestamps')}${v.off?`<small>Timestamps carry a ${esc(v.off)} offset, usually the customer's local time zone.</small>`:''}</dd>
+  <dt>Extensions</dt><dd>${extTxt}</dd></dl></div></div>`;
+}
+function envLines(red){
+  const v=envInfo(),U=x=>red?x.host+x.path.split('?')[0]:x.url,L=[];
+  L.push(`- Browser: ${v.browser||'unknown'}${v.u?' ('+v.u.device+')':''}${v.u?.os?' on '+v.u.os+(v.u.note&&v.u.os==='macOS'?' (exact version not in the HAR)':''):''}`);
+  if(v.ua)L.push(`- User-Agent: \`${v.ua}\``);
+  if(v.tool||v.creator)L.push(`- Exported by: ${v.tool?v.tool+(v.creator?' ('+v.creator+')':''):v.creator}`);
+  if(v.page)L.push(`- Page: \`${red?v.page.split(/[?#]/)[0]:v.page}\`${v.pages>1?' ('+v.pages+' pages in the capture)':''}`);
+  if(v.at)L.push(`- Captured: ${v.at}, covering ${fmtMs(v.span)}${v.off?' (timestamps in '+v.off+')':''}`);
+  L.push(`- Extensions: ${v.ext.length?v.ext.map(g=>(g.name||g.id)+' ('+(g.req+g.init)+' request'+(g.req+g.init>1?'s':'')+')').join(', '):'none seen'}`);
+  v.blocked.slice(0,5).forEach(x=>L.push(`- Blocked by ${BLK[blockedBy(x)]} (ERR_BLOCKED_BY_${blockedBy(x)}): \`${x.method} ${U(x)}\``));
+  if(v.blocked.length>5)L.push(`- …and ${v.blocked.length-5} more blocked`);
+  return L;
 }
 
 function render(){
@@ -716,6 +812,8 @@ function render(){
     <div class="stat"><div class="k">Transferred</div><div class="v">${fmtB(bytes)}</div></div>
     <div class="stat"><div class="k">Timeline</div><div class="v">${fmtMs(total)}</div></div>
   </div>
+  <h3 class="sec">Environment</h3>
+  ${envHTML(envInfo())}
   <h3 class="sec">Findings</h3>
   <div class="findings">${a.F.map(([k,t,d])=>`<div class="finding ${k}"><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('')}</div>
   ${a.cf.length?`<h3 class="sec">CORS preflights · ${a.cf.length} failed of ${a.cors.length}</h3><div class="chains">${a.cf.map(corsHTML).join('')}</div>`:''}
@@ -779,7 +877,7 @@ function detail(x){
 
 function summary(){
   const a=analyze(),red=$('#redact').value==='1',U=x=>red?x.host+x.path.split('?')[0]:x.url;
-  const L=['**HAR summary**',`- ${entries.length} requests, ${a.fail.length} failed, ${a.slowL.length} slow (≥ ${$('#slow').value} ms)`,'','**Findings**',...a.F.map(f=>`- ${f[1]}: ${f[2]}`)];
+  const L=['**HAR summary**',`- ${entries.length} requests, ${a.fail.length} failed, ${a.slowL.length} slow (≥ ${$('#slow').value} ms)`,'','**Environment**',...envLines(red),'','**Findings**',...a.F.map(f=>`- ${f[1]}: ${f[2]}`)];
   if(a.fail.length){L.push('','**Failed requests**');a.fail.slice(0,10).forEach(x=>L.push(`- \`${x.status||'ERR'} ${x.method} ${U(x)}\` at ${x.e.startedDateTime}${hdr(x.e.response?.headers,'x-request-id')?' (request id '+hdr(x.e.response.headers,'x-request-id')+')':''}`))}
   if(a.cf.length){L.push('','**CORS preflight failures**');a.cf.slice(0,5).forEach(c=>{const b=c.blocked!==null?entries[c.blocked]:null;L.push(`- \`OPTIONS ${U(c.x)}\` for ${c.reqM||'?'} from ${c.origin||'unknown origin'}: ${c.probs.map(p=>p.short).join('; ')}. ${b?(b.status===0?'Blocked the '+b.method+' (status 0)':'The '+b.method+' got '+b.status):'The '+(c.reqM||'real request')+' was never sent'}. Needs: ${c.fix.map(l=>l.startsWith('HTTP/')?'a 204 status':l).join(' / ')}`)})}
   if(a.hid.length){L.push('','**Errors inside 2xx responses**');a.hid.slice(0,10).forEach(h=>L.push(`- \`${h.x.status} ${h.x.method} ${U(h.x)}\`${h.op?' ('+(h.gql?'GraphQL ':'')+h.op+')':''} at ${h.x.e.startedDateTime}: ${h.items.slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,200)+(it.path?' (at '+it.path+')':'')).join('; ')}${h.items.length>3?'; +'+(h.items.length-3)+' more':''}${hdr(h.x.e.response?.headers,'x-request-id')?' (request id '+hdr(h.x.e.response.headers,'x-request-id')+')':''}`));if(a.hid.length>10)L.push(`- …and ${a.hid.length-10} more`)}
@@ -800,7 +898,7 @@ function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return
 function findingOf(x,slowSet,cmap,hmap,kmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
-  else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
+  else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':'')+(blockedBy(x)?'; Blocked by '+BLK[blockedBy(x)]+' (ERR_BLOCKED_BY_'+blockedBy(x)+')':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
   const hb=hmap?.get(x.i);if(hb)r.push('Error in '+s+' body'+(hb[0].op?' ('+hb[0].op+')':'')+': '+hb.flatMap(h=>h.items).slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,160)).join('; '));
   const kb=kmap?.get(x.i);if(kb)r.push('Cookie dropped: '+kb.map(c=>ckName(c)+' ('+c.probs.map(p=>p.short).join(', ')+')').join('; '));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
@@ -831,11 +929,13 @@ function makeSample(){
   const H=(o)=>Object.entries(o).map(([name,value])=>({name,value}));
   const mk=(method,url,status,mime,size,tm,extra={})=>{off+=extra.gap??40;const timings={blocked:2,dns:extra.dns||-1,connect:extra.conn||-1,ssl:extra.ssl||-1,send:1,wait:tm.wait,receive:tm.recv};
     const time=Object.values(timings).reduce((s,v)=>s+(v>0?v:0),0),wire=extra.enc?extra.wire:size;
-    return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0',...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:'application/json',text:extra.post}}:{})},
-      response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire},
+    return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36','sec-ch-ua':'"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"','sec-ch-ua-mobile':'?0','sec-ch-ua-platform':'"macOS"',...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:'application/json',text:extra.post}}:{})},
+      response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire,...(extra.err?{_error:extra.err}:{})},
       cache:{},timings,serverIPAddress:extra.ip||'104.18.22.61',_resourceType:extra.rt||''}};
   const E=[
     mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),
+    // Grammarly injects a stylesheet from the extension into the page: harmless here, but it shows up under Environment.
+    mk('GET','chrome-extension://kbfnbcaeplbcioakkpcpgfkobkghlhen/src/css/Grammarly-fonts.css',200,'text/css',2140,{wait:1,recv:1},{rt:'stylesheet',gap:0,ip:''}),
     // The main bundle is 1.8 MB and the app server sends it (and the CSS) without gzip or br. Both are fingerprinted, yet the
     // bundle is sent with no-store and the CSS is only cached for 5 minutes, so returning visitors download them again.
     mk('GET','https://app.acmecloud.io/static/js/main.4f2a91.js',200,'application/javascript',1908520,{wait:38,recv:410},{rt:'script',resH:{'cache-control':'no-store'}}),
@@ -853,7 +953,8 @@ function makeSample(){
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,resH:{'x-request-id':'req_7Hc2M3vYp'}}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,resH:{'x-request-id':'req_7Hc2M4bLq'}}),
     mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),
-    mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:''}),
+    // The customer's ad blocker stops the analytics call before it leaves the browser.
+    mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:'',err:'net::ERR_BLOCKED_BY_CLIENT'}),
     // The notification bell re-fetches on every render with a cache-busting ?_= param, until the API starts returning 429.
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732611',200,'application/json',58,{wait:66,recv:1},{rt:'fetch',conn:158,ssl:352,gap:30,resH:{'x-request-id':'req_7Hc2Mx1Aa'},body:'{"unread":3}'}),
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732794',200,'application/json',58,{wait:63,recv:1},{rt:'fetch',conn:161,ssl:338,gap:180,resH:{'x-request-id':'req_7Hc2Mx4Bc'},body:'{"unread":3}'}),
@@ -884,11 +985,11 @@ function makeSample(){
     mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:44,recv:1},{rt:'document',st:'Found',gap:130,loc:'/login?next=%2Freports%2Fweekly'}),
     mk('GET','https://app.acmecloud.io/login?next=%2Freports%2Fweekly',302,'text/html',0,{wait:39,recv:1},{rt:'document',st:'Found',gap:60,loc:'https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback'}),
   ];
-  return JSON.stringify({log:{version:'1.2',creator:{name:'Sample generator',version:'1.0'},pages:[],entries:E}},null,2);
+  return JSON.stringify({log:{version:'1.2',creator:{name:'WebInspector',version:'537.36'},pages:[{startedDateTime:new Date(base).toISOString(),id:'page_1',title:'https://app.acmecloud.io/dashboard',pageTimings:{onContentLoad:1240,onLoad:2310}}],entries:E}},null,2);
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
-$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#closeDetail').onclick=()=>{$('#detailPanel').style.display='none';selected=-1;render()};
