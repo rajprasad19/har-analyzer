@@ -155,6 +155,12 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .env .exts .pill{white-space:normal;overflow-wrap:anywhere}
 .env .hops{margin-top:5px}
 @media (max-width:600px){.env .kv{grid-template-columns:minmax(0,1fr);gap:0}.env .kv dd{margin-bottom:9px}.env .kv dd:last-child{margin-bottom:0}}
+.chain.ok{border-left-color:var(--ok)}
+.jwt>b{overflow-wrap:anywhere}
+.jwt .kv{grid-template-columns:minmax(84px,max-content) minmax(0,1fr);gap:5px 14px;margin:2px 0 8px}
+.jwt .kv dd{word-break:normal;overflow-wrap:anywhere;min-width:0}
+.jwt .kv dd>small{color:var(--dim);font-size:12px;margin-left:6px}
+@media (max-width:600px){.jwt .kv{grid-template-columns:minmax(0,1fr);gap:0}.jwt .kv dd{margin-bottom:7px}.jwt .kv dd>small{display:block;margin-left:0}.jwt .hop .u small{display:none}.jwt .hop{flex-wrap:wrap;row-gap:3px}.jwt .hop .u{flex:1 1 calc(100% - 80px)}.jwt .hop>.pill:last-child{margin-left:20px}}
 @media (max-width:600px){.hop{align-items:flex-start}.hop .u{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#hosts th,#hosts td{padding:6px 6px}#hosts td.host{max-width:118px}#hosts .opt{display:none}.filterbar{flex-wrap:wrap}.filterbar input{flex-basis:100%}.cors .hop .u{-webkit-line-clamp:3}}
 </style>
 </head>
@@ -162,7 +168,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 <div class="wrap">
   <header class="top">
     <div class="brand"><div class="mark">HAR</div><div><h1>HAR Analyzer</h1><p class="tag">Drop in a browser network export. See what failed, what was slow and the likely cause.</p></div></div>
-    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body and dropped-cookie requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
+    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body, dropped-cookie and expired-token requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
   </header>
 
   <div class="grid">
@@ -198,7 +204,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
@@ -226,7 +232,7 @@ function load(text){
     return {i,e,start:st,time:e.time??0,status:Math.max(0,Math.trunc(+e.response?.status||0)),method:e.request.method,url:e.request.url,host:u?.host||'',path:u?(u.pathname+(u.search||'')):e.request.url,type:typeOf(e),size:e.response?._transferSize??e.response?.bodySize??e.response?.content?.size??-1}});
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
-  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
+  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true}
 
@@ -252,7 +258,13 @@ function analyze(){
     F.push(['bad',`${cd.length} cookie${cd.length>1?'s':''} the browser will drop`,`First: ${ckName(c)} from ${c.x.method} ${shortU(c.x.url)}: ${c.probs.map(p=>p.short).join('; ')}. A dropped cookie is never stored, so the next request goes out without it.${c.after?.kind==='loop'?` It was set inside the redirect loop, which is why the login never sticks and the customer gets bounced straight back.${inLoop>1?` ${inLoop-1} more ${inLoop>2?'were':'was'} too.`:''}`:inLoop?` ${inLoop} of them ${inLoop>1?'were':'was'} set inside the redirect loop, which is why the login never sticks.`:''}${c.after?.kind==='401'?` The next call to ${shortU(entries[c.after.k].url)} got a 401 because it went out without it.`:a4?` A 401 on ${shortU(entries[a4.after.k].url)} followed ${ckName(a4)}.`:''} The fix is on the server that sends the Set-Cookie header, not in the customer's browser. Each one is listed under Cookies with the exact reason.`])}
   else{const ce=ck.expired.filter(y=>y.after);if(ce.length){const c=ce[0],lp=c.after.kind==='loop';
     F.push(['warn',`${ce.length} cookie${ce.length>1?'s':''} cleared right before ${lp?'a redirect loop':'a 401'}`,`${ckName(c)} from ${c.x.method} ${shortU(c.x.url)} arrived already expired, which deletes it from the browser. ${lp?'It was set inside the redirect loop':'A 401 on '+shortU(entries[c.after.k].url)+' followed'}. Expiring a cookie is normal on logout, but if this is the session cookie right after a login, it's the bug.`])}}
-  if(auth.length)F.push(['warn',`${auth.length} auth failure${auth.length>1?'s':''} (401/403)`,`The session or token was rejected on ${by(auth)}. Likely an expired session, a missing permission or an SSO misconfiguration. Ask the customer to sign out and back in, then check their role.`]);
+  const jw=jwtInfo(),jx=jw.expired;
+  if(jx.length){const u=jx[0],k=u.k,st=u.x.status,n=jx.length;
+    F.push(['bad',`${n} request${n>1?'s':''} sent with an expired token`,`${u.x.method} ${shortU(u.x.url)} went out at ${fmtUTC(u.sec).slice(11)} with a token${k.iss?' from '+clip(k.iss,80):''}${k.aud?' (audience '+clip(k.aud,60)+')':''} that had expired ${fmtDur(u.by)} earlier${st===401?', and got 401':st>=200&&st<300?', and the API accepted it anyway, so it isn\'t checking exp':st?', and got '+st:''}. ${k.stale?'A newer token for the same audience was already in use, so part of the app is holding on to a stale copy.':k.fresh?`A new token for the same audience shows up ${fmtDur(k.fresh.sec-u.sec)} later, so the app refreshes, just too late.`:'No newer token for that audience shows up later in the HAR, so the app never refreshed it.'} That's the real story behind "I keep getting logged out": the fix is in the app's token refresh, not the customer's account or role.${n>1?` ${n-1} more request${n>2?'s':''} went out with an expired token.`:''} Each token is decoded under Tokens.`])}
+  else if(jw.bad.length){const u=jw.bad[0],n=jw.bad.length,early=u.st==='early';
+    F.push(['warn',early?`${n} request${n>1?'s':''} sent with a token that wasn't valid yet`:`${n} request${n>1?'s':''} sent with a token about to expire`,`${u.x.method} ${shortU(u.x.url)}: ${jwtState(u)}. ${early?'The token\'s nbf (not-before) time was still in the future by the customer\'s clock, which usually means their clock is behind or the issuer\'s is ahead. Check the clock first if these calls get 401.':'Apps should refresh a minute or two before exp, so a little clock skew or a slow request doesn\'t turn it into a 401.'} Details under Tokens.`])}
+  const jA=auth.filter(x=>jw.byI.get(x.i)?.st==='expired').length;
+  if(auth.length)F.push(['warn',`${auth.length} auth failure${auth.length>1?'s':''} (401/403)`,`The session or token was rejected on ${by(auth)}. Likely an expired session, a missing permission or an SSO misconfiguration. Ask the customer to sign out and back in, then check their role.`+(jA?` ${jA===auth.length?(jA>1?'All of them':'It'):jA+' of them'} carried an expired token (see Tokens), so for ${jA>1?'those':'that one'} it's the app's token refresh, not the session or role.`:'')]);
   const rp=repeatedGroups(),rw=rp.filter(g=>g.warn),rlg=rw.find(g=>g.rl);
   if(rl.length)F.push(['warn',`${rl.length} rate-limited request${rl.length>1?'s':''} (429)`,`The client is sending too many requests. Look for retry loops or a script hammering the API.`+(hdr(rl[0].e.response.headers,'retry-after')?` Retry-After: ${hdr(rl[0].e.response.headers,'retry-after')}s.`:'')+(rlg?` Here it's ${rlg.method} ${repShort(rlg)}, called ${rlg.n} times in ${repSpan(rlg)} (see Repeated requests).`:'')]);
   if(rw.length){const g=rw[0],ex=rw.reduce((s,y)=>s+y.n-1,0),write=g.kind==='twice';
@@ -273,7 +285,7 @@ function analyze(){
     F.push([ch.list.some(y=>y.fp||(y.full&&y.wire>=51200))?'warn':'info',`${n} static asset${n>1?'s':''} not cached well`,`Worst: ${nm(c)} ${c.why}. ${c.fp?`Its name has a content hash, so it's safe to cache for a year: Cache-Control: ${c.should}.`:`It should send Cache-Control: ${c.should}, or get a content hash in its name and be cached for a year.`}${ch.fullBytes>(c.full?c.wire:0)?` Across all ${n}, ${fmtB(ch.fullBytes)} is downloaded again on every visit.`:''} This is a common reason an app is "slow every time I open it" even on a good connection, and it's a server or CDN setting rather than a code change. What each one sent and should send is listed under Caching.`])}
   const mixed=entries.filter(x=>x.url.startsWith('http:'));if(mixed.length)F.push(['warn','Insecure http:// requests',`${mixed.length} request(s) over plain HTTP. Browsers may block these as mixed content.`]);
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su};
+  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw};
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -544,6 +556,63 @@ function cookieHTML(c){
   <ul class="probs">${items}</ul>
   <ol class="hops">${hop(x,'•','<span class="pill">set it</span>')}${tail}</ol>
   <span class="lbl">Set-Cookie (value hidden)</span><pre class="out">${esc(clip((c.name?c.name+'=':'')+(c.hasV?'•••':'')+(c.attrs?'; '+c.attrs:''),300))}</pre></div>`;
+}
+
+// Tokens: every Authorization: Bearer header holding a JWT is decoded (header and claims only; the signature is never
+// verified or shown, and neither is the token) and each request is checked against exp / nbf at the moment it started,
+// by the customer's clock. Sent at or after exp = expired, before nbf = not valid yet, within 60 s of exp = expiring.
+// A problem token is linked to the 401 it got and to a newer token for the same issuer and audience, before or after.
+const JWT_SOON=60,JRANK={expired:3,early:2,expiring:1,ok:0};
+function b64uJSON(s){try{s=String(s).replace(/-/g,'+').replace(/_/g,'/');if(!s||!/^[A-Za-z0-9+/]+$/.test(s)||s.length%4===1)return null;s+='='.repeat((4-s.length%4)%4);
+  const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const v=JSON.parse(new TextDecoder().decode(u));return v&&typeof v==='object'&&!Array.isArray(v)?v:null}catch{return null}}
+function bearerOf(x){const m=hdr(x.e.request?.headers,'authorization').trim().match(/^bearer\s+(\S+)$/i);return m?m[1]:''}
+function decodeJWT(t){const p=String(t).split('.');if(p.length!==3)return null;const h=b64uJSON(p[0]),c=b64uJSON(p[1]);return h&&c?{h,c}:null}
+function claimS(v){return v==null?'':Array.isArray(v)?v.map(claimS).filter(Boolean).join(', '):typeof v==='object'?JSON.stringify(v):String(v)}
+function numClaim(v){const n=typeof v==='number'?v:typeof v==='string'&&/^\d+(\.\d+)?$/.test(v.trim())?+v:NaN;return isFinite(n)?n:null}
+function fmtDur(s){s=Math.round(Math.abs(s));if(!isFinite(s))return '?';if(s>=315576000)return 'over 10 years';if(s<60)return s+' s';if(s<3600){const m=Math.floor(s/60),r=s%60;return m+' min'+(r?' '+r+' s':'')}if(s<172800){const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h+' h'+(m?' '+m+' min':'')}return Math.round(s/86400)+' days'}
+function fmtUTC(sec){const d=new Date(sec*1000);return isNaN(d)?String(sec):d.toISOString().replace('T',' ').replace(/\.\d+Z$/,' UTC')}
+function jwtState(u){return u.st==='expired'?`token expired ${fmtDur(u.by)} before the request`:u.st==='early'?`token not valid for another ${fmtDur(u.by)} (nbf)`:u.st==='expiring'?`token had ${fmtDur(u.by)} left`:'token valid'}
+function jwtInfo(){
+  if(jwtMemo)return jwtMemo;const toks=new Map(),byI=new Map(),ord=entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i),seq=[];let bearer=0,opaque=0;
+  ord.forEach(x=>{const t=bearerOf(x);if(!t)return;bearer++;const d=decodeJWT(t);if(!d){opaque++;return}
+    const id=fnv(t);let k=toks.get(id);
+    if(!k){const c=d.c;k={id,iss:clip(claimS(c.iss),200),aud:clip(claimS(c.aud),200),azp:clip(claimS(c.azp??c.client_id),120),scope:clip(claimS(c.scope??c.scp),160),alg:clip(claimS(d.h.alg),40),kid:clip(claimS(d.h.kid),80),exp:numClaim(c.exp),iat:numClaim(c.iat),nbf:numClaim(c.nbf),uses:[]};toks.set(id,k)}
+    const ts=Date.parse(x.e.startedDateTime),sec=isNaN(ts)?null:ts/1000;let st='ok',by=null;
+    if(sec!==null){if(k.exp!==null&&sec>=k.exp){st='expired';by=sec-k.exp}else if(k.nbf!==null&&sec<k.nbf){st='early';by=k.nbf-sec}else if(k.exp!==null&&k.exp-sec<JWT_SOON){st='expiring';by=k.exp-sec}}
+    const u={x,k,sec,st,by};k.uses.push(u);byI.set(x.i,u);seq.push(u)});
+  const tokens=[...toks.values()];
+  tokens.forEach(k=>{k.bad=k.uses.filter(u=>u.st!=='ok');k.worst=k.bad.reduce((w,u)=>JRANK[u.st]>JRANK[w]?u.st:w,'ok');k.fresh=null;k.stale=null;
+    if(!k.bad.length||k.exp===null)return;const f=seq.indexOf(k.bad[0]);
+    const newer=u=>u.k!==k&&u.sec!==null&&u.k.iss===k.iss&&u.k.aud===k.aud&&u.k.exp!==null&&u.k.exp>k.exp;
+    k.stale=seq.slice(0,f).find(newer)||null;k.fresh=k.stale?null:seq.slice(f+1).find(newer)||null});
+  tokens.sort((p,q)=>JRANK[q.worst]-JRANK[p.worst]||p.uses[0].x.start-q.uses[0].x.start);
+  const bad=seq.filter(u=>u.st!=='ok');
+  return jwtMemo={tokens,byI,bearer,opaque,bad,expired:bad.filter(u=>u.st==='expired')};
+}
+function jwtTag(x){const u=jwtInfo().byI.get(x.i);if(!u)return '';return ` <span class="pill ${u.st==='expired'?'bad':u.st==='ok'?'ok':'warn'}">JWT ${u.st==='expired'?'expired '+fmtDur(u.by)+' earlier':u.st==='early'?'not valid yet':u.st==='expiring'?fmtDur(u.by)+' left':'valid'}</span>`}
+function jwtHTML(k){
+  const pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',pth=u=>{try{const y=new URL(u);return esc(y.pathname+y.search)}catch{return esc(u)}};
+  const bad=k.worst!=='ok',cls=k.worst==='expired'?'bad':bad?'warn':'ok',n=k.bad.length,s=n>1?'s':'';
+  const hop=(u,arr,tag)=>{const y=u.x;return `<li class="hop" data-i="${y.i}" tabindex="0" title="${esc(y.url)}"><span class="arr">${arr}</span><span class="pill ${pc(y.status)}">${y.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(y.method)}</b> <small>${esc(y.host)}</small> ${pth(y.url)}</span>${tag}</li>`};
+  const tag=u=>u.st==='expired'?`<span class="pill bad">expired ${fmtDur(u.by)} before</span>`:u.st==='early'?`<span class="pill warn">valid in ${fmtDur(u.by)}</span>`:u.st==='expiring'?`<span class="pill warn">${fmtDur(u.by)} left</span>`:k.exp!==null&&u.sec!==null?`<span class="pill">${fmtDur(k.exp-u.sec)} left</span>`:'';
+  const aud=k.aud?`aud <span class="mono">${esc(clip(k.aud,60))}</span>`:k.iss?`from <span class="mono">${esc(clip(k.iss,60))}</span>`:'no issuer or audience';
+  const head={expired:'Expired token sent',early:'Token used before it was valid',expiring:'Token about to expire',ok:'Token valid'}[k.worst];
+  const n401=k.bad.filter(u=>u.x.status===401).length,acc=k.bad.filter(u=>u.st==='expired'&&u.x.status>=200&&u.x.status<300).length,last=k.uses[k.uses.length-1];
+  const all=m=>m===n?(n>1?'All of them':'It'):m+' of them';
+  let why={expired:()=>n>1?`${n} requests went out after it expired, the first ${fmtDur(k.bad[0].by)} late.`:`Sent ${fmtDur(k.bad[0].by)} after it expired.`,early:()=>`Sent ${fmtDur(k.bad[0].by)} before its nbf (not-before) time. Usually the customer's clock is behind, or the issuer's clock is ahead.`,expiring:()=>`Sent with ${fmtDur(k.bad[0].by)} left, so it can expire in flight or on a server whose clock runs a little ahead. Apps should refresh a minute or two before exp, not at it.`,ok:()=>`Used on ${k.uses.length} request${k.uses.length>1?'s':''}, all while it was valid.${k.exp===null?' It has no exp claim, so it never expires.':last.sec!==null?` It had ${fmtDur(k.exp-last.sec)} left at the last one.`:''}`}[k.worst]();
+  if(k.worst==='expired'){if(n401)why+=` ${all(n401)} got 401.`;if(acc)why+=` The API accepted ${acc===n?(n>1?'them':'it'):acc+' of them'} anyway, so it isn't checking exp (or allows a lot of clock leeway).`;
+    why+=k.stale?' A newer token for the same audience was already in use, so part of the app is holding on to a stale copy.':k.fresh?` The app got a new one ${fmtDur(k.fresh.sec-k.bad[0].sec)} later, so it refreshes, just too late.`:' No newer token for this audience shows up later, so the app never refreshed it.'}
+  const kv=[['Issuer',k.iss?`<span class="mono">${esc(k.iss)}</span>`:'<span style="color:var(--dim)">none</span>'],['Audience',k.aud?`<span class="mono">${esc(k.aud)}</span>`:'<span style="color:var(--dim)">none</span>'],
+    ['Expires',k.exp===null?'<span style="color:var(--dim)">no exp claim</span>':esc(fmtUTC(k.exp))+(k.iat!==null&&k.exp>k.iat?`<small>lifetime ${fmtDur(k.exp-k.iat)}</small>`:'')],
+    ...(k.iat!==null?[['Issued',esc(fmtUTC(k.iat))]]:[]),...(k.nbf!==null?[['Not before',esc(fmtUTC(k.nbf))]]:[]),...(k.azp?[['Client',`<span class="mono">${esc(k.azp)}</span>`]]:[]),...(k.scope?[['Scope',`<span class="mono">${esc(k.scope)}</span>`]]:[]),
+    ['Algorithm',`<span class="mono">${esc(k.alg||'?')}${k.kid?' · kid '+esc(k.kid):''}</span>${/^none$/i.test(k.alg)?' <span class="pill bad">unsigned</span>':''}`]];
+  const list=bad?k.bad:k.uses,MAX=bad?6:3,shown=list.slice(0,MAX),more=list.length-shown.length;
+  let tail='';if(k.worst==='expired')tail=k.stale?hop(k.stale,'↳','<span class="pill info">newer token already in use</span>'):k.fresh?hop(k.fresh,'↳','<span class="pill ok">new token</span>'):'<li class="hop ghost"><span class="arr">↳</span><span class="pill bad">never refreshed</span><span class="u">No newer token for this audience later in the HAR</span></li>';
+  const wa=k.bad.map(u=>u.x.status===401?hdr(u.x.e.response?.headers,'www-authenticate'):'').find(Boolean);
+  return `<div class="chain ${cls} jwt"><b>${head} · ${aud}</b><span class="why">${esc(why)}</span>
+  <dl class="kv">${kv.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>
+  <ol class="hops">${shown.map((u,j)=>hop(u,j?'↳':'•',tag(u))).join('')}${more?`<li class="hop more"><span class="arr">⋮</span><span class="u">${more} more request${more>1?'s':''}</span></li>`:''}${tail}</ol>
+  ${wa?`<span class="lbl">WWW-Authenticate on the 401</span><pre class="out">${esc(clip(wa,300))}</pre>`:''}</div>`;
 }
 
 // One row per host: request count, failures (4xx/5xx/status 0), error rate and summed request time. Worst hosts first.
@@ -820,6 +889,8 @@ function render(){
   ${a.hid.length?`<h3 class="sec">Errors inside 2xx responses · ${a.hid.length}</h3><div class="chains">${a.hid.slice(0,10).map(hidHTML).join('')}</div>${a.hid.length>10?`<p class="note" style="margin:-6px 0 14px">Showing the first 10 of ${a.hid.length}. All of them are in the CSV.</p>`:''}`:''}
   ${a.rc.length?`<h3 class="sec">Redirect chains · ${a.rc.length}</h3><div class="chains">${a.rc.map(chainHTML).join('')}</div>`:''}
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
+  ${a.jw.tokens.length?(()=>{const w=a.jw.tokens,c=t=>w.filter(k=>k.worst===t).length,parts=[c('expired')?c('expired')+' expired':'',c('early')?c('early')+' not valid yet':'',c('expiring')?c('expiring')+' expiring':''].filter(Boolean);
+    return `<h3 class="sec">Tokens (JWT) · ${parts.join(', ')||'all valid'} · ${w.length} decoded</h3><div class="chains">${w.slice(0,8).map(jwtHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Decoded from ${a.jw.bearer} Authorization: Bearer header${a.jw.bearer>1?'s':''}. Only the header and claims are read: the token and its signature are never shown, and the signature isn't verified. Times are by the customer's clock, when each request started.${a.jw.opaque?` ${a.jw.opaque} carried an opaque or encrypted token that can't be decoded.`:''}${w.length>8?` Showing 8 of ${w.length}.`:''}</p>`})():''}
   ${a.rp.length?`<h3 class="sec">Repeated requests · ${a.rp.length}</h3>${repHTML(a.rp)}`:''}
   ${a.sz.list.length?`<h3 class="sec">Size &amp; compression · ${a.sz.list.length}</h3>${sizeHTML(a.sz)}`:''}
   ${a.ch.list.length?`<h3 class="sec">Caching · ${a.ch.list.length} of ${a.ch.checked} static asset${a.ch.checked>1?'s':''}</h3>${cacheHTML(a.ch)}`:''}
@@ -863,7 +934,7 @@ function drawRows(){
 
 function detail(x){
   const e=x.e,t=e.timings||{},tot=Object.keys(TCOL).reduce((s,k)=>s+Math.max(0,t[k]||0),0)||1;
-  const H=list=>(list||[]).length?`<dl class="kv">${list.map(h=>`<dt>${esc(h.name)}</dt><dd>${/^(cookie|set-cookie|authorization)$/i.test(h.name)?'<span class="pill warn">redacted</span>':esc(h.value)}</dd>`).join('')}</dl>`:'<span class="note">None captured</span>';
+  const H=(list,rq)=>(list||[]).length?`<dl class="kv">${list.map(h=>`<dt>${esc(h.name)}</dt><dd>${/^(cookie|set-cookie|authorization)$/i.test(h.name)?'<span class="pill warn">redacted</span>'+(rq&&/^authorization$/i.test(h.name)?jwtTag(x):''):esc(h.value)}</dd>`).join('')}</dl>`:'<span class="note">None captured</span>';
   const body=e.response?.content?.text;
   $('#detailPanel').style.display='';
   $('#detail').innerHTML=`<div class="grid" style="grid-template-columns:1fr 1fr">
@@ -871,7 +942,7 @@ function detail(x){
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
   ${body?`<h3 class="sec">Response body</h3><pre class="out">${esc(body.length>3000?body.slice(0,3000)+'\n… (truncated)':body)}</pre>`:''}</div>
-  <div><h3 class="sec">Request headers</h3>${H(e.request.headers)}<h3 class="sec">Response headers</h3>${H(e.response?.headers)}</div></div>`;
+  <div><h3 class="sec">Request headers</h3>${H(e.request.headers,1)}<h3 class="sec">Response headers</h3>${H(e.response?.headers)}</div></div>`;
   $('#detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -884,6 +955,7 @@ function summary(){
   if(a.rc.length){const RU=u=>red?shortU(u):u;L.push('','**Redirect chains**');a.rc.slice(0,5).forEach(c=>{const hs=c.urls.slice(0,12).map(u=>'`'+RU(u)+'`');L.push(`- ${c.loop?'Loop, repeats after '+c.loopAt+' hop'+(c.loopAt>1?'s':''):c.n+' redirects'}: ${hs.join(' → ')}${c.urls.length>12?' → …':''}`)})}
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
+  if(a.jw.bad.length){L.push('','**Expired or expiring tokens (JWT)**');a.jw.bad.slice(0,8).forEach(u=>{const k=u.k;L.push(`- \`${u.x.status||'ERR'} ${u.x.method} ${U(u.x)}\` at ${u.x.e.startedDateTime}: ${jwtState(u)}. Issuer ${k.iss||'none'}, audience ${k.aud||'none'}${k.exp!==null?', exp '+fmtUTC(k.exp):''}${u.st==='expired'?(k.stale?'. A newer token was already in use':k.fresh?'. Refreshed '+fmtDur(k.fresh.sec-u.sec)+' later':'. Never refreshed in this HAR'):''}`)});if(a.jw.bad.length>8)L.push(`- …and ${a.jw.bad.length-8} more`)}
   if(a.rp.length){L.push('','**Repeated requests**');a.rp.slice(0,5).forEach(g=>L.push(`- \`${g.method} ${red?repShort(g):g.key}\` ×${g.n} in ${repSpan(g)} (${g.statuses.map(([s,c])=>(s||'ERR')+(c>1?' ×'+c:'')).join(', ')}): ${REP_LBL[g.kind]}`));if(a.rp.length>5)L.push(`- …and ${a.rp.length-5} more`)}
   if(a.su.flagged.length){L.push('','**Slow connection setup**');a.su.flagged.slice(0,5).forEach(h=>{const {parts,ls,reuse}=setupLine(h);L.push(`- \`${h.host||'(no host)'}\`: ${[parts.length?ls(parts):'',reuse?'opened '+reuse:'',h.probs.includes('share')?Math.round(h.share*100)+'% of its request time was setup':''].filter(Boolean).join('; ')}`)});L.push(`- Across all requests: setup ${fmtMs(a.su.setup)} vs server wait ${fmtMs(a.su.tot.wait)}`)}
   if(a.slowL.length){L.push('','**Slowest requests**');a.slowL.sort((p,q)=>q.time-p.time).slice(0,5).forEach(x=>L.push(`- \`${x.method} ${U(x)}\`: ${fmtMs(x.time)} (server wait ${fmtMs(x.e.timings?.wait)})`))}
@@ -895,12 +967,13 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':'')+(blockedBy(x)?'; Blocked by '+BLK[blockedBy(x)]+' (ERR_BLOCKED_BY_'+blockedBy(x)+')':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
   const hb=hmap?.get(x.i);if(hb)r.push('Error in '+s+' body'+(hb[0].op?' ('+hb[0].op+')':'')+': '+hb.flatMap(h=>h.items).slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,160)).join('; '));
   const kb=kmap?.get(x.i);if(kb)r.push('Cookie dropped: '+kb.map(c=>ckName(c)+' ('+c.probs.map(p=>p.short).join(', ')+')').join('; '));
+  const ju=jmap?.get(x.i);if(ju)r.push(ju.st==='expired'?'Expired token (JWT expired '+fmtDur(ju.by)+' before the request)':ju.st==='early'?'Token not valid yet (JWT nbf '+fmtDur(ju.by)+' later)':'Token about to expire (JWT had '+fmtDur(ju.by)+' left)');
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -909,10 +982,11 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u]));
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait;
-    return [findingOf(x,slowSet,cmap,hmap,kmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',hdr(rh,'x-request-id')||hdr(rh,'cf-ray'),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',hdr(rh,'x-request-id')||hdr(rh,'cf-ray'),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -927,9 +1001,16 @@ function downloadCSV(){
 function makeSample(){
   const base=Date.parse('2026-11-18T17:42:10.000Z');let off=0;
   const H=(o)=>Object.entries(o).map(([name,value])=>({name,value}));
+  // Fake JWTs (made-up claims, dummy signature). The app's API token was issued at login 19 minutes before the capture and
+  // lasts an hour. The embedded reports chart gets its own 10-minute token for the analytics vendor; the app caches it in
+  // localStorage and reuses it across page loads without checking exp, so by now it's 4 minutes stale.
+  const b64u=o=>btoa(JSON.stringify(o)).replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_'),T=Math.floor(base/1000);
+  const jwt=(h,c)=>b64u({typ:'JWT',...h})+'.'+b64u(c)+'.ZHVtbXktc2lnbmF0dXJlLW5vdC1yZWFs';
+  const apiTok=jwt({alg:'RS256',kid:'acme-2026-11'},{iss:'https://sso.acmecloud.io/',aud:'https://api.acmecloud.io',sub:'usr_4182',azp:'web',scope:'org:read org:write',iat:T-1147,exp:T-1147+3600});
+  const embTok=jwt({alg:'HS256'},{iss:'https://sso.acmecloud.io/',aud:'chartwell-embed',sub:'usr_4182',iat:T-850,exp:T-250,dashboards:['weekly-usage']});
   const mk=(method,url,status,mime,size,tm,extra={})=>{off+=extra.gap??40;const timings={blocked:2,dns:extra.dns||-1,connect:extra.conn||-1,ssl:extra.ssl||-1,send:1,wait:tm.wait,receive:tm.recv};
     const time=Object.values(timings).reduce((s,v)=>s+(v>0?v:0),0),wire=extra.enc?extra.wire:size;
-    return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36','sec-ch-ua':'"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"','sec-ch-ua-mobile':'?0','sec-ch-ua-platform':'"macOS"',...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:'application/json',text:extra.post}}:{})},
+    return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36','sec-ch-ua':'"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"','sec-ch-ua-mobile':'?0','sec-ch-ua-platform':'"macOS"',...((a=>a?{authorization:'Bearer '+a}:{})(extra.auth??(method!=='OPTIONS'&&url.startsWith('https://api.acmecloud.io/')?apiTok:null))),...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:'application/json',text:extra.post}}:{})},
       response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire,...(extra.err?{_error:extra.err}:{})},
       cache:{},timings,serverIPAddress:extra.ip||'104.18.22.61',_resourceType:extra.rt||''}};
   const E=[
@@ -964,6 +1045,8 @@ function makeSample(){
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733321',429,'application/json',96,{wait:58,recv:1},{rt:'fetch',conn:160,ssl:357,st:'Too Many Requests',gap:120,resH:{'retry-after':'30'}}),
     mk('GET','https://app.acmecloud.io/static/js/chunk-reports.11ab.js',200,'application/javascript',96420,{wait:41,recv:28},{rt:'script',enc:'br',wire:24870,resH:{'cache-control':'public, max-age=31536000, immutable'}}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/reports/weekly',200,'application/json',3120,{wait:1180,recv:6},{rt:'fetch',enc:'gzip',wire:1020,resH:{'x-request-id':'req_7Hc2P8kRr'}}),
+    // The embedded weekly-usage chart calls the analytics vendor with its stale 10-minute token and gets 401.
+    mk('GET','https://embed.chartwell-bi.com/api/v1/dashboards/weekly-usage/data',401,'application/json',118,{wait:84,recv:1},{rt:'fetch',gap:30,dns:18,conn:24,ssl:32,ip:'34.120.81.17',st:'Unauthorized',auth:embTok,resH:{'www-authenticate':'Bearer realm="chartwell", error="invalid_token", error_description="The access token expired"','x-request-id':'cw_8b31f0e2'},body:'{"error":"token_expired","message":"Embed token expired. Mint a new one with POST /api/v1/embed/token."}'}),
     // Three calls that look green in DevTools but failed: a GraphQL resolver error, an invite rejected with success:false,
     // and an integration status that returns 200 with an error object.
     mk('POST','https://api.acmecloud.io/graphql',200,'application/json',236,{wait:212,recv:2},{rt:'fetch',gap:30,resH:{'x-request-id':'req_7Hc2Q2nGs'},post:'{"operationName":"OrgUsage","variables":{"org":"org_northwind"},"query":"query OrgUsage($org: ID!) { org(id: $org) { name usage { seats storageGb } } }"}',body:'{"data":{"org":{"name":"Northwind","usage":null}},"errors":[{"message":"Cannot return null for non-nullable field Usage.seats.","path":["org","usage","seats"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}'}),
@@ -989,7 +1072,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
-$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#closeDetail').onclick=()=>{$('#detailPanel').style.display='none';selected=-1;render()};
