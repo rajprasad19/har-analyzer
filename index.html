@@ -162,13 +162,16 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .jwt .kv dd>small{color:var(--dim);font-size:12px;margin-left:6px}
 @media (max-width:600px){.jwt .kv{grid-template-columns:minmax(0,1fr);gap:0}.jwt .kv dd{margin-bottom:7px}.jwt .kv dd>small{display:block;margin-left:0}.jwt .hop .u small{display:none}.jwt .hop{flex-wrap:wrap;row-gap:3px}.jwt .hop .u{flex:1 1 calc(100% - 80px)}.jwt .hop>.pill:last-child{margin-left:20px}}
 @media (max-width:600px){.hop{align-items:flex-start}.hop .u{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#hosts th,#hosts td{padding:6px 6px}#hosts td.host{max-width:118px}#hosts .opt{display:none}.filterbar{flex-wrap:wrap}.filterbar input{flex-basis:100%}.cors .hop .u{-webkit-line-clamp:3}}
+.live>b{overflow-wrap:anywhere}
+.live .at{color:var(--dim);font-family:var(--mono);font-size:12px}
+@media (max-width:600px){.live .hop{flex-wrap:wrap;row-gap:3px}.live .hop .u{flex:1 1 calc(100% - 80px)}.live .hop>.end{margin-left:20px;white-space:normal}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <div class="brand"><div class="mark">HAR</div><div><h1>HAR Analyzer</h1><p class="tag">Drop in a browser network export. See what failed, what was slow and the likely cause.</p></div></div>
-    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body, dropped-cookie and expired-token requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
+    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body, dropped-cookie, expired-token and failed WebSocket/SSE requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
   </header>
 
   <div class="grid">
@@ -204,7 +207,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
@@ -215,6 +218,7 @@ function hdr(list,name){const h=(list||[]).find(x=>String(x?.name??'').toLowerCa
 
 function typeOf(e){
   const mt=(e.response?.content?.mimeType||'').toLowerCase(),u=e.request.url.toLowerCase(),rt=(e._resourceType||'').toLowerCase();
+  if(/^wss?:\/\//.test(u)||rt==='websocket'||rt==='eventsource'||mt.includes('event-stream'))return 'other';
   if(rt==='xhr'||rt==='fetch'||mt.includes('json'))return 'api';
   if(mt.includes('javascript')||/\.m?js(\?|$)/.test(u))return 'js';
   if(mt.includes('css')||/\.css(\?|$)/.test(u))return 'css';
@@ -232,7 +236,7 @@ function load(text){
     return {i,e,start:st,time:e.time??0,status:Math.max(0,Math.trunc(+e.response?.status||0)),method:e.request.method,url:e.request.url,host:u?.host||'',path:u?(u.pathname+(u.search||'')):e.request.url,type:typeOf(e),size:e.response?._transferSize??e.response?.bodySize??e.response?.content?.size??-1}});
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
-  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
+  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true}
 
@@ -242,7 +246,7 @@ function analyze(){
   const s5=entries.filter(x=>x.status>=500),s4=entries.filter(x=>x.status>=400&&x.status<500),s0=entries.filter(x=>x.status===0);
   const cors=corsPreflights(),cf=cors.filter(c=>c.probs.length),blockedN=cf.filter(c=>c.blocked!==null&&entries[c.blocked].status===0).length;
   const auth=s4.filter(x=>(x.status===401||x.status===403)&&!isPreflight(x)),nf=s4.filter(x=>x.status===404),rl=s4.filter(x=>x.status===429);
-  const slowL=entries.filter(x=>x.time>=slow&&x.status!==0);
+  const lv=liveInfo(),slowL=entries.filter(x=>x.time>=slow&&x.status!==0&&!lv.byI.get(x.i)?.ok);
   const ttfb=entries.filter(x=>(x.e.timings?.wait||0)>=Math.min(800,slow*.8));
   const by=a=>[...new Set(a.map(x=>x.host))].join(', ');
   if(s5.length)F.push(['bad',`${s5.length} server error${s5.length>1?'s':''} (5xx)`,`The server failed to handle these requests (${by(s5)}). That points to the backend, not the customer's browser. Escalate to engineering with the timestamps and request IDs.`]);
@@ -250,6 +254,8 @@ function analyze(){
   if(cf.length){const c=cf[0],b=c.blocked!==null?entries[c.blocked]:null;F.push(['bad',`${cf.length} CORS preflight failure${cf.length>1?'s':''}`,`The preflight for ${c.reqM||'the request'} ${shortU(c.x.url)} from ${c.origin||'an unknown origin'} failed: ${c.probs.map(p=>p.short).join('; ')}. ${b&&b.status===0?`The browser then blocked the ${b.method} (status 0).`:b?`The ${b.method} that followed got ${b.status}.`:`The ${c.reqM||'real request'} was never sent.`} The API needs to ${c.need}.${cf.length>1?` ${cf.length-1} more below.`:''} The exact headers to return are listed under CORS preflights.`])}
   const hid=hiddenErrors();
   if(hid.length){const h=hid[0],st=[...new Set(hid.map(y=>y.x.status))].join('/'),gq=hid.some(y=>y.gql);F.push(['bad',`${hid.length} error${hid.length>1?'s':''} hidden inside ${st} response${hid.length>1?'s':''}`,`${hid.length>1?'These requests':'This request'} returned ${st}, so ${hid.length>1?'they don\'t':'it doesn\'t'} count as failed, but the JSON body says something went wrong. First: ${h.x.method} ${shortU(h.x.url)}${h.op?' ('+h.op+')':''}: "${clip(h.items[0].msg,140).replace(/[.!]+$/,'')}". This is often the real bug behind "the page loads but my data never shows up" or a button that silently does nothing. Escalate with the endpoint${gq?', the GraphQL operation':''} and the error message, not the status code.${hid.length>1?` ${hid.length-1} more below.`:''}`])}
+  if(lv.failed.length){const f=lv.failed[0],n=lv.failed.length,ws=lv.failed.every(c=>c.kind==='ws'),sse=lv.failed.every(c=>c.kind==='sse'),lbl=ws?'WebSocket connection':sse?'event stream':'live connection';
+    F.push(['bad',`${n} ${lbl}${n>1?'s':''} that never opened`,`First: ${f.kind==='ws'?'the WebSocket to':'the event stream from'} ${f.ep}. ${liveWhy(f).d} Live updates, chat and notifications stop quietly when this happens, often with nothing on screen but stale data, so it's the first thing to check on "live updates stopped working".${n>1?` ${n-1} more under Live connections.`:' Details under Live connections.'}`])}
   const rc=redirectChains().filter(c=>c.loop||c.n>=3).sort((p,q)=>(!!q.loop-!!p.loop)||q.n-p.n);
   const loops=rc.filter(c=>c.loop),longC=rc.filter(c=>!c.loop);
   if(loops.length){const c=loops[0];F.push(['bad',`${loops.length} redirect loop${loops.length>1?'s':''}`,`${shortU(c.loop)} redirected back to itself after ${c.loopAt} hop${c.loopAt>1?'s':''}, so the page never loads. Usually the login session isn't sticking (a cookie rejected for its domain or SameSite, or blocked third-party cookies) or two rules bounce between each other (http ↔ https, www ↔ bare domain, trailing slash). The chain is shown below.`])}
@@ -273,6 +279,13 @@ function analyze(){
     F.push(['warn',rw.length===1?`${g.method} ${repShort(g)} called ${g.n} times in ${repSpan(g)}`:`${rw.length} requests repeated in quick succession (${ex} extra calls)`,
       `${rw.length>1?`Worst: ${g.method} ${repShort(g)}, ${g.n} times in ${repSpan(g)}. `:''}${what}${g.rl?` ${g.rl} of them got 429, so the app is rate-limiting itself: stop the repeat and the 429s go away.`:''}${write?'':' Usually a component re-fetching on every render, a missing cache or request dedupe, or a retry loop with no backoff. It explains both rate-limit tickets and "the page keeps spinning".'} Every repeat is listed under Repeated requests.`])}
   else{const tw=rp.filter(g=>g.kind==='twice');if(tw.length)F.push(['info',`${tw.length} request${tw.length>1?'s':''} fired twice within 2 s`,`The same call went out back to back: ${tw.slice(0,2).map(g=>g.method+' '+repShort(g)).join(', ')}${tw.length>2?'…':''}. Often two components loading the same data, or React StrictMode running effects twice in a dev build. Harmless once, but worth a shared cache or dedupe.`])}
+  if(lv.flap.length){const g=lv.flap[0],sc=g.oks.filter(c=>c.close&&c.close.by==='server'),codes=[...new Set(sc.map(c=>c.close.code).filter(Boolean))];
+    let d=g.med!=null?`Each connection stayed open about ${fmtMs(g.med)}.`:'';
+    if(g.dropped)d+=g.kind==='ws'?` ${g.dropped} of them ended with no close frame from either side and the app reconnected, so the connection was cut rather than closed. When it dies after about the same time every time, look at what sits in between: a VPN, corporate proxy, firewall or load balancer with a short idle timeout. A heartbeat sent more often than that timeout, or a longer timeout, usually fixes it.`
+      :` ${g.dropped} of them ended and the browser opened a new one. An event stream is meant to stay open, so something closed it: the server, or a proxy or load balancer timeout in between. Sending a comment line as a heartbeat more often than that timeout usually fixes it.`;
+    else if(sc.length)d+=` The server closed ${sc.length>1?'them':'it'}${codes.length?' with '+codes.map(k=>k+(WS_CLOSE[k]?' ('+WS_CLOSE[k]+')':'')).join(', '):''}, so the server logs around these times say why.`;
+    if(g.fails.length)d+=` ${g.fails.length} attempt${g.fails.length>1?'s':''} failed outright.`;
+    F.push(['warn',`${g.kind==='ws'?'WebSocket':'Event stream'} to ${g.ep} reconnected ${g.n-1} times in ${fmtMs(g.span)}`,`${d.trim()} This is the usual story behind "the chat keeps disconnecting" or live data that freezes and then catches up in jumps.${lv.flap.length>1?` ${lv.flap.length-1} more endpoint${lv.flap.length>2?'s':''} under Live connections.`:' Every connection is listed under Live connections.'}`])}
   if(longC.length){const c=longC[0];F.push(['warn',`${longC.length} long redirect chain${longC.length>1?'s':''} (3+ hops)`,`${shortU(c.urls[0])} took ${c.n} redirects to reach ${shortU(c.urls[c.urls.length-1])}. Each hop is another round trip before anything renders, and long chains often hide a misconfigured rewrite. Point the first URL straight at the final one.`])}
   if(nf.length)F.push(['info',`${nf.length} not found (404)`,`Missing resources or a wrong API path: ${nf.slice(0,3).map(x=>x.path.split('?')[0]).join(', ')}${nf.length>3?'…':''}.`]);
   if(slowL.length)F.push(['warn',`${slowL.length} slow request${slowL.length>1?'s':''} (≥ ${fmtMs(slow)})`,`Slowest: ${slowL.slice().sort((a,b)=>b.time-a.time).slice(0,2).map(x=>x.path.split('?')[0]+' ('+fmtMs(x.time)+')').join(', ')}.`+(ttfb.length?` Most of that time is server wait (TTFB), so the backend is slow rather than the network.`:'')]);
@@ -285,7 +298,7 @@ function analyze(){
     F.push([ch.list.some(y=>y.fp||(y.full&&y.wire>=51200))?'warn':'info',`${n} static asset${n>1?'s':''} not cached well`,`Worst: ${nm(c)} ${c.why}. ${c.fp?`Its name has a content hash, so it's safe to cache for a year: Cache-Control: ${c.should}.`:`It should send Cache-Control: ${c.should}, or get a content hash in its name and be cached for a year.`}${ch.fullBytes>(c.full?c.wire:0)?` Across all ${n}, ${fmtB(ch.fullBytes)} is downloaded again on every visit.`:''} This is a common reason an app is "slow every time I open it" even on a good connection, and it's a server or CDN setting rather than a code change. What each one sent and should send is listed under Caching.`])}
   const mixed=entries.filter(x=>x.url.startsWith('http:'));if(mixed.length)F.push(['warn','Insecure http:// requests',`${mixed.length} request(s) over plain HTTP. Browsers may block these as mixed content.`]);
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw};
+  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv};
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -309,7 +322,7 @@ function repShort(g){return g.host+g.path.split('?')[0]}
 function repSpan(g){return g.span>0?fmtMs(g.span):'at once'}
 function repeatedGroups(){
   if(repCache)return repCache;const m=new Map(),out=[];
-  entries.forEach(x=>{if(isPreflight(x)||REDIR.has(x.status))return;
+  entries.forEach(x=>{if(isPreflight(x)||REDIR.has(x.status)||streamKind(x))return;
     const r=repURL(x.url),pd=x.e.request?.postData?.text,key=x.method+' '+r.key+(pd?' #'+fnv(String(pd)):'');
     const g=m.get(key)||{key,method:x.method,host:r.host,path:r.path,dropped:new Set(),xs:[]};
     r.dropped.forEach(d=>g.dropped.add(d));g.xs.push(x);m.set(key,g)});
@@ -615,10 +628,92 @@ function jwtHTML(k){
   ${wa?`<span class="lbl">WWW-Authenticate on the 401</span><pre class="out">${esc(clip(wa,300))}</pre>`:''}</div>`;
 }
 
-// One row per host: request count, failures (4xx/5xx/status 0), error rate and summed request time. Worst hosts first.
+// Live connections: WebSockets (a ws:// or wss:// URL, Chrome's "websocket" resource type or an Upgrade: websocket header) and
+// server-sent events (an EventSource request, or a text/event-stream response). A WebSocket handshake only succeeds with
+// 101 Switching Protocols, and an event stream with a 2xx text/event-stream response; anything else never opened. Frames come
+// from _webSocketMessages (Chrome and Firefox; opcode 8 is a close frame, 9 and 10 are ping/pong and aren't counted), events
+// from _eventSourceMessages or the captured stream body. Open time runs to the close frame, else the last frame (a lower bound),
+// else the end of the entry. Connections to the same scheme, host and path are grouped: 3 or more is a reconnect loop, and one
+// that ended with no close frame and was followed by a new connection was cut, not closed. Doesn't depend on any threshold.
+const WS_CLOSE={1000:'normal closure',1001:'going away',1002:'protocol error',1003:'unsupported data',1006:'abnormal closure',1007:'invalid data',1008:'policy violation',1009:'message too big',1010:'missing extension',1011:'server error',1012:'service restart',1013:'try again later',1014:'bad gateway',1015:'TLS failure'};
+function streamKind(x){
+  const e=x.e,u=String(x.url||'').toLowerCase(),rt=String(e._resourceType||'').toLowerCase();
+  if(/^wss?:\/\//.test(u)||rt==='websocket'||/websocket/i.test(hdr(e.request?.headers,'upgrade'))||Array.isArray(e._webSocketMessages))return 'ws';
+  if(rt==='eventsource'||String(e.response?.content?.mimeType||'').toLowerCase().includes('text/event-stream')||/^text\/event-stream\s*$/i.test(hdr(e.request?.headers,'accept').trim()))return 'sse';
+  return '';
+}
+function msT(v){const n=+v;return !isFinite(n)||n<=0?null:n>1e11?n:n>1e8?n*1000:null}
+function closeInfo(d){const s=String(d??'').trim(),m=s.match(/^(\d{4})\b[\s:,-]*([\s\S]*)$/);return m?{code:+m[1],reason:clip(m[2],120)}:{code:null,reason:clip(s,120)}}
+function liveWhy(c){
+  const s=c.x.status,ws=c.kind==='ws',b=blockedBy(c.x),what=ws?'WebSocket':'stream';
+  if(s===0)return b?{s:`blocked by ${BLK[b]}`,d:`It was blocked by ${BLK[b]} (net::ERR_BLOCKED_BY_${b}) before it left the browser.`}:{s:'no response',d:'It got no response at all: a firewall, proxy or extension blocked it, or the network dropped it. Check the console for the exact error.'};
+  if(ws&&s>=300&&s<400)return {s:`redirected with ${s}`,d:`The handshake was redirected (${s}). Browsers don't follow redirects on a WebSocket handshake, so the app has to connect to the final URL directly.`};
+  if(ws&&s<400)return {s:`HTTP ${s} instead of 101, never upgraded`,d:`The handshake got a plain HTTP ${s}${c.mt?' ('+c.mt+')':''} instead of 101 Switching Protocols, so it never upgraded. That's usually a proxy, VPN, load balancer or CDN in between that answers the request itself or doesn't pass the Upgrade header through, or has WebSockets turned off.`};
+  if(!ws&&s>=200&&s<400)return {s:`HTTP ${s} ${c.mt||'with no content type'}, not text/event-stream`,d:`It got HTTP ${s} with ${c.mt||'no content type'} instead of text/event-stream, so EventSource gives up on it. That's usually a login page, an error page or a proxy's block page served in its place.`};
+  if(s===401||s===403)return {s:`refused with ${s}`,d:`The server refused it (${s}): usually a missing or expired session${ws?' (a browser can\'t send an Authorization header on a WebSocket or EventSource, so the credential has to travel in a cookie, the URL or the first message)':' (EventSource can\'t send an Authorization header, so the credential has to travel in a cookie or the URL)'}, or the page's Origin isn't on the server's allow list.`};
+  if(s===404)return {s:'404 not found',d:`It got 404: a wrong path, or the ${what} route isn't deployed on that host.`};
+  if(s===426)return {s:'426 Upgrade Required',d:'It got 426 Upgrade Required: the server wants a different protocol or WebSocket version.'};
+  if(s===429)return {s:'rate limited with 429',d:'It was rate limited (429), usually because the client reconnects too fast after each drop. Reconnects need a backoff.'};
+  if(s>=500)return {s:`HTTP ${s} from the server`,d:`It got ${s}: the load balancer or gateway couldn't reach the ${what} backend, timed out, or isn't set up to proxy ${ws?'WebSockets':'long-lived streams'}.`};
+  if(s===400&&ws)return {s:'rejected with 400',d:'The upgrade was rejected with 400. A proxy that strips the Upgrade or Sec-WebSocket-* headers causes this, as does a wrong path or a missing query parameter.'};
+  return {s:`rejected with ${s}`,d:`It was rejected with ${s}.`};
+}
+function liveInfo(){
+  if(liveMemo)return liveMemo;const conns=[],byI=new Map(),gm=new Map();
+  entries.forEach(x=>{const kind=streamKind(x);if(!kind)return;
+    const e=x.e,s=x.status,t0=Date.parse(e.startedDateTime),mt=String(e.response?.content?.mimeType||'').toLowerCase().split(';')[0].trim();
+    const c={x,kind,t0:isNaN(t0)?null:t0,mt,ok:false,frames:false,sent:0,recv:0,last:null,close:null,open:null,exact:false,insecure:/^ws:/i.test(x.url)};
+    if(kind==='ws'){c.ok=s===101;const fr=e._webSocketMessages;c.frames=Array.isArray(fr);
+      if(c.frames)fr.forEach(m=>{if(!m||typeof m!=='object')return;const op=+m.opcode,tm=msT(m.time),snd=String(m.type||'').toLowerCase()==='send';
+        if(op===8){if(!c.close)c.close={by:snd?'client':'server',t:tm,...closeInfo(m.data)};return}
+        if(op===9||op===10)return;
+        if(snd)c.sent++;else c.recv++;if(tm!==null&&(c.last===null||tm>c.last))c.last=tm});
+      if(c.ok&&c.t0!==null){const end=c.close&&c.close.t!==null?c.close.t:c.last;c.exact=!!(c.close&&c.close.t!==null);c.open=end!==null&&end>=c.t0?end-c.t0:x.time>0?x.time:null}}
+    else{c.ok=s>=200&&s<300&&mt==='text/event-stream';const em=e._eventSourceMessages,txt=bodyOf(x);
+      if(Array.isArray(em)){c.frames=true;c.recv=em.length;em.forEach(m=>{const tm=msT(m?.time);if(tm!==null&&(c.last===null||tm>c.last))c.last=tm})}
+      else if(txt){c.frames=true;c.recv=txt.split(/\r?\n\r?\n/).filter(b=>/^data:/m.test(b)).length}
+      if(c.ok){const v=Math.max(x.time>0?x.time:0,c.last!==null&&c.t0!==null?c.last-c.t0:0);c.open=v>0?v:null;c.exact=x.time>0}}
+    let ep;try{const u=new URL(x.url);ep=(/^(ws|http):$/.test(u.protocol)?u.protocol+'//':'')+u.host+u.pathname}catch{ep=String(x.url).split('?')[0]}
+    c.ep=ep;const key=kind+' '+ep,g=gm.get(key)||{key,kind,ep,cs:[]};g.cs.push(c);gm.set(key,g);conns.push(c);byI.set(x.i,c)});
+  const groups=[...gm.values()].map(g=>{const cs=g.cs.sort((p,q)=>p.x.start-q.x.start||p.x.i-q.x.i),n=cs.length;
+    cs.forEach((c,k)=>{c.next=cs[k+1]||null});
+    const fails=cs.filter(c=>!c.ok),oks=cs.filter(c=>c.ok),durs=oks.map(c=>c.open).filter(v=>v!==null).sort((p,q)=>p-q);
+    return {...g,cs,n,fails,oks,span:cs[n-1].x.start-cs[0].x.start,med:durs.length?durs[Math.floor((durs.length-1)/2)]:null,
+      dropped:oks.filter(c=>!c.close&&c.next).length,flap:n>=3,insecure:cs.some(c=>c.insecure)}});
+  groups.sort((p,q)=>(!!q.fails.length-!!p.fails.length)||(q.flap-p.flap)||q.n-p.n||p.cs[0].x.start-q.cs[0].x.start);
+  return liveMemo={conns,groups,byI,failed:conns.filter(c=>!c.ok),flap:groups.filter(g=>g.flap)};
+}
+function liveHTML(g){
+  const ws=g.kind==='ws',cls=g.fails.length?'bad':g.flap?'warn':'ok',MAX=6,c0=g.cs[0],pl=(n,w)=>n+' '+w+(n!==1?'s':'');
+  let why='';
+  if(g.fails.length){const f=g.fails[0];why+=(g.n>1?(g.fails.length===g.n?`All ${g.n} attempts failed. `:`${g.fails.length} of ${g.n} attempts failed. `):'')+liveWhy(f).d}
+  if(g.flap){why+=` Connected ${g.n} times in ${fmtMs(g.span)}.`;if(g.med!==null)why+=` Each stayed open about ${fmtMs(g.med)}.`;
+    if(g.dropped)why+=ws?` ${g.dropped} ended with no close frame from either side, so ${g.dropped>1?'they were':'it was'} cut rather than closed: check for a VPN, proxy, firewall or load balancer timeout in between.`:` ${g.dropped} ended and ${g.dropped>1?'were':'was'} reopened. An event stream should stay open, so check the server and any proxy or load balancer timeout in between.`}
+  else if(!g.fails.length){const c=g.oks[0];
+    why=ws?`Opened with 101 Switching Protocols${c.open!==null?` and stayed open ${c.exact?'':'at least '}${fmtMs(c.open)}`:''}. ${c.frames?`${pl(c.sent,'message')} sent, ${c.recv} received${c.close?`, then closed by the ${c.close.by}${c.close.code?' with '+c.close.code+(WS_CLOSE[c.close.code]?' ('+WS_CLOSE[c.close.code]+')':''):''}`:''}.`:'Frames weren\'t captured in this HAR.'}`
+      :`Streamed${c.open!==null?' for '+fmtMs(c.open):''}${c.frames?` with ${pl(c.recv,'event')}`:''}, as text/event-stream.`;
+    if(g.n>1)why+=` Opened ${g.n} times.`}
+  if(g.insecure)why+=' It uses unencrypted ws://, which browsers block on an https page.';
+  const hop=(c,j)=>{const y=c.x,st=y.status,bits=[];
+    if(c.ok){if(c.open!==null)bits.push('open '+(c.exact?'':'≥ ')+fmtMs(c.open));
+      bits.push(c.frames?(ws?`↑${c.sent} ↓${c.recv}`:pl(c.recv,'event')):(ws?'frames not captured':'events not captured'));
+      if(c.close&&(c.close.code||c.close.reason))bits.push((c.close.code?c.close.code+(WS_CLOSE[c.close.code]?' '+WS_CLOSE[c.close.code]:''):'')+(c.close.reason?(c.close.code?': ':'')+c.close.reason:''))}
+    else bits.push(liveWhy(c).s);
+    const gap=c.next?c.next.x.start-(y.start+(c.open||0)):null;
+    const end=!c.ok?'':c.close?`<span class="pill end ${c.close.by==='server'&&c.close.code&&c.close.code>1001?'warn':'info'}">closed by ${c.close.by}</span>`
+      :c.next?`<span class="pill end warn" title="No close frame, then a new connection${gap!==null&&gap>=0?' '+fmtMs(gap)+' later':''}">${ws?'dropped':'ended'}, reconnected</span>`
+      :ws?'<span class="pill end" title="No close frame and no new connection, so it was probably still open when the capture stopped">open at end</span>':'';
+    return `<li class="hop" data-i="${y.i}" tabindex="0" title="${esc(y.url)}"><span class="arr">${j?'↳':'•'}</span><span class="pill ${c.ok?'ok':st===0||st>=500?'bad':'warn'}">${st||'ERR'}</span><span class="u"><span class="at">+${fmtMs(y.start)}</span> ${esc(bits.join(' · '))}</span>${end}</li>`};
+  const shown=g.cs.slice(0,MAX),more=g.n-shown.length;
+  return `<div class="chain ${cls} live"><b>${ws?'WebSocket':'Server-sent events'} · <span class="mono">${esc(g.ep)}</span>${g.insecure?' <span class="pill warn">ws://</span>':''}</b><span class="why">${esc(why.trim())}</span>
+  <ol class="hops">${shown.map(hop).join('')}${more?`<li class="hop more"><span class="arr">⋮</span><span class="u">${more} more connection${more>1?'s':''}</span></li>`:''}</ol></div>`;
+}
+
+// One row per host: request count, failures (4xx/5xx/status 0), error rate and summed request time (for an open WebSocket or
+// event stream, just its handshake, not how long it stayed open). Worst hosts first.
 function hostStats(){
   const m=new Map();
-  entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,err:0,time:0};h.n++;if(x.status>=400||x.status===0)h.err++;h.time+=Math.max(0,x.time||0);m.set(x.host,h)});
+  const lv=liveInfo();entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,err:0,time:0};h.n++;if(x.status>=400||x.status===0)h.err++;h.time+=lv.byI.get(x.i)?.ok?(q=>q.setup+q.send+q.wait)(phases(x)):Math.max(0,x.time||0);m.set(x.host,h)});
   return [...m.values()].map(h=>({...h,rate:h.n?h.err/h.n:0})).sort((a,b)=>b.err-a.err||b.rate-a.rate||b.n-a.n||a.host.localeCompare(b.host));
 }
 
@@ -643,14 +738,14 @@ function phases(x){
 }
 function setupIssues(){
   if(setupMemo)return setupMemo;const m=new Map(),tot={queue:0,dns:0,tcp:0,tls:0,send:0,wait:0,recv:0};
-  entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,fresh:0,max:{queue:0,dns:0,tcp:0,tls:0},setup:0,time:0,mux:false};
-    h.n++;m.set(x.host,h);if(!x.status||isExt(x.url))return;const p=phases(x);Object.keys(tot).forEach(k=>tot[k]+=p[k]);
+  entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,fresh:0,wsn:0,wsf:0,max:{queue:0,dns:0,tcp:0,tls:0},setup:0,time:0,mux:false};
+    h.n++;m.set(x.host,h);if(!x.status||isExt(x.url))return;const p=phases(x),sk=streamKind(x);if(sk==='ws')h.wsn++;if(sk&&liveInfo().byI.get(x.i)?.ok)p.recv=0;Object.keys(tot).forEach(k=>tot[k]+=p[k]);
     h.setup+=p.setup;h.time+=p.setup+p.send+p.wait+p.recv;SPH.forEach(k=>{if(p[k]>h.max[k])h.max[k]=p[k]});
-    if(p.fresh){h.fresh++;if(/^(h2|h3|http\/[23])/i.test(String(x.e.response?.httpVersion||'')))h.mux=true}
+    if(p.fresh){h.fresh++;if(sk==='ws')h.wsf++;if(/^(h2|h3|http\/[23])/i.test(String(x.e.response?.httpVersion||'')))h.mux=true}
     m.set(x.host,h)});
   const hosts=[...m.values()].filter(h=>h.setup>0||h.fresh).map(h=>{const probs=SPH.filter(k=>h.max[k]>=ST[k]);
     h.share=h.time?h.setup/h.time:0;
-    if(h.mux?(h.fresh>=3&&h.fresh/h.n>=.25):(h.fresh>6&&h.fresh/h.n>=.5))probs.push('reuse');
+    const fr=h.fresh-h.wsf,rn=h.n-h.wsn;if(rn&&(h.mux?(fr>=3&&fr/rn>=.25):(fr>6&&fr/rn>=.5)))probs.push('reuse');
     if(h.setup>=300&&h.share>=.4)probs.push('share');
     return {...h,probs}});
   hosts.sort((p,q)=>!!q.probs.length-!!p.probs.length||q.probs.length-p.probs.length||q.setup-p.setup||p.host.localeCompare(q.host));
@@ -660,7 +755,7 @@ function setupIssues(){
 function setupLine(h){
   const parts=SPH.filter(k=>h.probs.includes(k)).map(k=>fmtMs(h.max[k])+' '+SLBL[k]);
   const ls=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';
-  return {parts,ls,reuse:h.probs.includes('reuse')?`${h.fresh} new connections for ${h.n} requests instead of reusing ${h.mux?'one (it\'s on HTTP/2)':'a few'}`:''};
+  return {parts,ls,reuse:h.probs.includes('reuse')?`${h.fresh-(h.wsf||0)} new connections for ${h.n-(h.wsn||0)} requests instead of reusing ${h.mux?'one (it\'s on HTTP/2)':'a few'}`:''};
 }
 function setupFinding(su){
   if(!su.flagged.length){
@@ -712,7 +807,7 @@ function sizeInfo(x){
 }
 function sizeIssues(){
   const kb=Math.max(1,+$('#large').value||500),thr=kb*1024,list=[];
-  entries.forEach(x=>{if(!(x.status>=200&&x.status<300)||x.status===204||x.method==='HEAD'||isExt(x.url))return;
+  entries.forEach(x=>{if(!(x.status>=200&&x.status<300)||x.status===204||x.method==='HEAD'||isExt(x.url)||streamKind(x))return;
     const z=sizeInfo(x),big=Math.max(z.dec,z.wire);
     z.large=big>=thr;z.unc=!!z.kind&&!z.comp&&z.dec>=1024;z.save=z.unc?Math.round(z.dec*SAVE[z.kind]):0;
     if(z.large||z.unc)list.push(z)});
@@ -891,6 +986,8 @@ function render(){
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
   ${a.jw.tokens.length?(()=>{const w=a.jw.tokens,c=t=>w.filter(k=>k.worst===t).length,parts=[c('expired')?c('expired')+' expired':'',c('early')?c('early')+' not valid yet':'',c('expiring')?c('expiring')+' expiring':''].filter(Boolean);
     return `<h3 class="sec">Tokens (JWT) · ${parts.join(', ')||'all valid'} · ${w.length} decoded</h3><div class="chains">${w.slice(0,8).map(jwtHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Decoded from ${a.jw.bearer} Authorization: Bearer header${a.jw.bearer>1?'s':''}. Only the header and claims are read: the token and its signature are never shown, and the signature isn't verified. Times are by the customer's clock, when each request started.${a.jw.opaque?` ${a.jw.opaque} carried an opaque or encrypted token that can't be decoded.`:''}${w.length>8?` Showing 8 of ${w.length}.`:''}</p>`})():''}
+  ${a.lv.groups.length?(()=>{const v=a.lv,parts=[v.failed.length?v.failed.length+' failed':'',v.flap.length?v.flap.length+' reconnecting':''].filter(Boolean);
+    return `<h3 class="sec">Live connections · ${parts.join(', ')||'all opened'} · ${v.conns.length} WebSocket / SSE</h3><div class="chains">${v.groups.slice(0,8).map(liveHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">One card per endpoint. ↑ sent and ↓ received count data frames from the HAR's WebSocket messages (pings, pongs and close frames aren't counted). Open time runs to the close frame, or to the last frame when there isn't one (shown with ≥). A connection that ends with no close frame and is followed by a new one was cut by the network, not closed by the app or the server. Click a connection to see its handshake headers.${v.groups.length>8?` Showing 8 of ${v.groups.length}.`:''}</p>`})():''}
   ${a.rp.length?`<h3 class="sec">Repeated requests · ${a.rp.length}</h3>${repHTML(a.rp)}`:''}
   ${a.sz.list.length?`<h3 class="sec">Size &amp; compression · ${a.sz.list.length}</h3>${sizeHTML(a.sz)}`:''}
   ${a.ch.list.length?`<h3 class="sec">Caching · ${a.ch.list.length} of ${a.ch.checked} static asset${a.ch.checked>1?'s':''}</h3>${cacheHTML(a.ch)}`:''}
@@ -956,6 +1053,8 @@ function summary(){
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
   if(a.jw.bad.length){L.push('','**Expired or expiring tokens (JWT)**');a.jw.bad.slice(0,8).forEach(u=>{const k=u.k;L.push(`- \`${u.x.status||'ERR'} ${u.x.method} ${U(u.x)}\` at ${u.x.e.startedDateTime}: ${jwtState(u)}. Issuer ${k.iss||'none'}, audience ${k.aud||'none'}${k.exp!==null?', exp '+fmtUTC(k.exp):''}${u.st==='expired'?(k.stale?'. A newer token was already in use':k.fresh?'. Refreshed '+fmtDur(k.fresh.sec-u.sec)+' later':'. Never refreshed in this HAR'):''}`)});if(a.jw.bad.length>8)L.push(`- …and ${a.jw.bad.length-8} more`)}
+  const lvG=a.lv.groups.filter(g=>g.fails.length||g.flap);
+  if(lvG.length){L.push('','**WebSocket and SSE connections**');lvG.slice(0,5).forEach(g=>{const f=g.fails[0];L.push(`- \`${g.kind==='ws'?'WebSocket':'SSE'} ${red?g.ep:g.cs[0].x.url}\`: ${g.n} connection${g.n>1?'s':''}${f?`, ${g.fails.length} failed (${liveWhy(f).s}) at ${f.x.e.startedDateTime}`:''}${g.flap?`, reconnected ${g.n-1} times in ${fmtMs(g.span)}${g.med!==null?', open ~'+fmtMs(g.med)+' each':''}${g.dropped?', '+g.dropped+(g.kind==='ws'?' cut with no close frame':' ended and reopened'):''}`:''}`)});if(lvG.length>5)L.push(`- …and ${lvG.length-5} more`)}
   if(a.rp.length){L.push('','**Repeated requests**');a.rp.slice(0,5).forEach(g=>L.push(`- \`${g.method} ${red?repShort(g):g.key}\` ×${g.n} in ${repSpan(g)} (${g.statuses.map(([s,c])=>(s||'ERR')+(c>1?' ×'+c:'')).join(', ')}): ${REP_LBL[g.kind]}`));if(a.rp.length>5)L.push(`- …and ${a.rp.length-5} more`)}
   if(a.su.flagged.length){L.push('','**Slow connection setup**');a.su.flagged.slice(0,5).forEach(h=>{const {parts,ls,reuse}=setupLine(h);L.push(`- \`${h.host||'(no host)'}\`: ${[parts.length?ls(parts):'',reuse?'opened '+reuse:'',h.probs.includes('share')?Math.round(h.share*100)+'% of its request time was setup':''].filter(Boolean).join('; ')}`)});L.push(`- Across all requests: setup ${fmtMs(a.su.setup)} vs server wait ${fmtMs(a.su.tot.wait)}`)}
   if(a.slowL.length){L.push('','**Slowest requests**');a.slowL.sort((p,q)=>q.time-p.time).slice(0,5).forEach(x=>L.push(`- \`${x.method} ${U(x)}\`: ${fmtMs(x.time)} (server wait ${fmtMs(x.e.timings?.wait)})`))}
@@ -967,13 +1066,14 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':'')+(blockedBy(x)?'; Blocked by '+BLK[blockedBy(x)]+' (ERR_BLOCKED_BY_'+blockedBy(x)+')':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
   const hb=hmap?.get(x.i);if(hb)r.push('Error in '+s+' body'+(hb[0].op?' ('+hb[0].op+')':'')+': '+hb.flatMap(h=>h.items).slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,160)).join('; '));
   const kb=kmap?.get(x.i);if(kb)r.push('Cookie dropped: '+kb.map(c=>ckName(c)+' ('+c.probs.map(p=>p.short).join(', ')+')').join('; '));
   const ju=jmap?.get(x.i);if(ju)r.push(ju.st==='expired'?'Expired token (JWT expired '+fmtDur(ju.by)+' before the request)':ju.st==='early'?'Token not valid yet (JWT nbf '+fmtDur(ju.by)+' later)':'Token about to expire (JWT had '+fmtDur(ju.by)+' left)');
+  const lc=lmap?.get(x.i);if(lc)r.push((lc.kind==='ws'?'WebSocket never opened: ':'Event stream never opened: ')+liveWhy(lc).s);
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -982,11 +1082,11 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u]));
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c]));
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait;
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',hdr(rh,'x-request-id')||hdr(rh,'cf-ray'),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',hdr(rh,'x-request-id')||hdr(rh,'cf-ray'),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -1068,11 +1168,30 @@ function makeSample(){
     mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:44,recv:1},{rt:'document',st:'Found',gap:130,loc:'/login?next=%2Freports%2Fweekly'}),
     mk('GET','https://app.acmecloud.io/login?next=%2Freports%2Fweekly',302,'text/html',0,{wait:39,recv:1},{rt:'document',st:'Found',gap:60,loc:'https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback'}),
   ];
+  // Live updates. A browser can't send an Authorization header on a WebSocket or EventSource, so these go out without the
+  // bearer token. The sync-status event stream works. The support chat widget's handshake is answered by the customer's VPN
+  // gateway with its own 200 page instead of being passed through, so it never upgrades. The live-activity socket connects,
+  // but the VPN cuts it about 5 seconds in every time, with no close frame from either side, so the app keeps reconnecting.
+  const RT='wss://realtime.acmecloud.io/v1/live?org=org_northwind&v=4',wsH={connection:'Upgrade',upgrade:'websocket','sec-websocket-version':'13','sec-websocket-extensions':'permessage-deflate; client_max_window_bits',origin:'https://app.acmecloud.io'};
+  const ws=(url,status,frames,o)=>{const e=mk('GET',url,status,o.mime||'',o.size||0,{wait:o.wait||64,recv:status===101?0:2},{rt:'websocket',auth:'',ip:'104.18.25.40',...o,reqH:{...wsH,'sec-websocket-key':o.key},
+      resH:status===101?{upgrade:'websocket',connection:'Upgrade','sec-websocket-accept':o.acc}:{}});
+    e.request.httpVersion=e.response.httpVersion='HTTP/1.1';if(status===101)e.response.statusText='Switching Protocols';
+    if(frames){const t=Date.parse(e.startedDateTime)/1000;e._webSocketMessages=frames.map(([type,dt,data,opcode])=>({type,time:+(t+dt).toFixed(3),opcode:opcode||1,data}))}return e};
+  const sub=['send',.09,'{"op":"subscribe","channel":"org:org_northwind:activity"}'],ack=['receive',.17,'{"op":"subscribed","channel":"org:org_northwind:activity"}'];
+  E.push(
+    ws(RT,101,[sub,ack,['receive',2.41,'{"op":"event","type":"project.updated","id":"prj_88"}'],['send',4.5,'{"op":"ping"}'],['receive',4.58,'{"op":"pong"}']],{gap:1200,dns:15,conn:18,ssl:26,key:'q4XcB0mT2yLr7pVn1sKeHw==',acc:'h8Xk3c9wqL0Rr+uUe2vYb7nZ1aA='}),
+    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/sync/events',200,'text/event-stream',212,{wait:72,recv:8120},{rt:'eventsource',auth:'',gap:300,reqH:{accept:'text/event-stream','cache-control':'no-cache'},resH:{'cache-control':'no-cache','x-request-id':'req_7Hc2T5sSe'},
+      body:'event: sync.progress\ndata: {"pct":40}\n\nevent: sync.progress\ndata: {"pct":75}\n\n: heartbeat\n\nevent: sync.progress\ndata: {"pct":100}\n\nevent: sync.done\ndata: {"ok":true}\n\n'}),
+    ws('wss://chat.helpbubble.io/v1/socket?site=acmecloud',200,null,{gap:900,conn:22,ssl:31,ip:'185.199.110.12',mime:'text/html',size:212,wait:118,st:'OK',key:'Zr1mQ8vXo2KpL5tW9cYb0g==',
+      body:'<html><head><title>Connection notice</title></head><body><p>This site was checked by your organization\'s web gateway.</p></body></html>'}),
+    ws(RT,101,[sub,ack,['receive',1.86,'{"op":"event","type":"member.joined","id":"usr_4190"}'],['send',4.5,'{"op":"ping"}'],['receive',4.57,'{"op":"pong"}']],{gap:4800,conn:17,ssl:25,key:'Hn5yW0eRt3UiO9pAs2DfGg==',acc:'p0Lk2Jh7Gf4Ds1Az8Xc6Vb5Nm3Q='}),
+    ws(RT,101,[sub,ack,['send',4.5,'{"op":"ping"}'],['receive',4.59,'{"op":"pong"}']],{gap:6100,conn:19,ssl:27,key:'Lk8Jh3Gf6Ds9Az2Xc5Vb1Q==',acc:'Qw2Er5Ty8Ui1Op4As7Df0Gh3Jk6='}),
+    ws(RT,101,[sub,ack,['receive',2.95,'{"op":"event","type":"project.updated","id":"prj_88"}']],{gap:5900,conn:18,ssl:26,key:'Mn4Bv7Cx0Za3Sd6Fg9Hj2K==',acc:'Zx9Cv6Bn3Ma0Sd7Fg4Hj1Kl8Qw5='}));
   return JSON.stringify({log:{version:'1.2',creator:{name:'WebInspector',version:'537.36'},pages:[{startedDateTime:new Date(base).toISOString(),id:'page_1',title:'https://app.acmecloud.io/dashboard',pageTimings:{onContentLoad:1240,onLoad:2310}}],entries:E}},null,2);
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
-$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#closeDetail').onclick=()=>{$('#detailPanel').style.display='none';selected=-1;render()};
