@@ -164,6 +164,10 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 @media (max-width:600px){.hop{align-items:flex-start}.hop .u{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#hosts th,#hosts td{padding:6px 6px}#hosts td.host{max-width:118px}#hosts .opt{display:none}.filterbar{flex-wrap:wrap}.filterbar input{flex-basis:100%}.cors .hop .u{-webkit-line-clamp:3}}
 .live>b{overflow-wrap:anywhere}
 .live .at{color:var(--dim);font-family:var(--mono);font-size:12px}
+.san>b{overflow-wrap:anywhere}
+.san .probs li>span:last-child code{font-size:12px;color:var(--text)}
+.san .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.san .acts .note{margin:0}
 @media (max-width:600px){.live .hop{flex-wrap:wrap;row-gap:3px}.live .hop .u{flex:1 1 calc(100% - 80px)}.live .hop>.end{margin-left:20px;white-space:normal}}
 </style>
 </head>
@@ -171,7 +175,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 <div class="wrap">
   <header class="top">
     <div class="brand"><div class="mark">HAR</div><div><h1>HAR Analyzer</h1><p class="tag">Drop in a browser network export. See what failed, what was slow and the likely cause.</p></div></div>
-    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body, dropped-cookie, expired-token and failed WebSocket/SSE requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
+    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="san" disabled title="A copy of this HAR with cookie values, auth and API-key headers, token-like URL parameters, secret JSON fields and email addresses replaced with REDACTED, safe to attach to a ticket">Download sanitized HAR</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body, dropped-cookie, expired-token and failed WebSocket/SSE requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
   </header>
 
   <div class="grid">
@@ -207,7 +211,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,srcName='';
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
@@ -236,9 +240,9 @@ function load(text){
     return {i,e,start:st,time:e.time??0,status:Math.max(0,Math.trunc(+e.response?.status||0)),method:e.request.method,url:e.request.url,host:u?.host||'',path:u?(u.pathname+(u.search||'')):e.request.url,type:typeOf(e),size:e.response?._transferSize??e.response?.bodySize??e.response?.content?.size??-1}});
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
-  hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;
+  harDoc=j;sanMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
-function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true}
+function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
 function analyze(){
   const slow=+$('#slow').value||1000,F=[];
@@ -992,6 +996,7 @@ function render(){
   ${a.sz.list.length?`<h3 class="sec">Size &amp; compression · ${a.sz.list.length}</h3>${sizeHTML(a.sz)}`:''}
   ${a.ch.list.length?`<h3 class="sec">Caching · ${a.ch.list.length} of ${a.ch.checked} static asset${a.ch.checked>1?'s':''}</h3>${cacheHTML(a.ch)}`:''}
   ${a.su.hosts.length?`<h3 class="sec">Connection setup · ${a.su.flagged.length?a.su.flagged.length+' host'+(a.su.flagged.length>1?'s':'')+' flagged':'network vs server'}</h3>${setupHTML(a.su)}`:''}
+  ${(s=>`<h3 class="sec">Share safely · ${s.total?s.total+' sensitive value'+(s.total>1?'s':'')+' found':'nothing to remove'}</h3>${sanHTML(s)}`)(sanitized())}
   <h3 class="sec">Hosts · ${hs.length}</h3>
   <div class="tablewrap hostwrap"><table id="hosts"><thead><tr><th>Host</th><th class="num">Requests</th><th class="num">Errors</th><th class="num">Error rate</th><th class="num opt">Total time</th></tr></thead><tbody>${hs.map(h=>{const pc=h.err?(h.rate>=.5?'bad':'warn'):'ok';
     return `<tr class="h ${hostF===h.host?'sel':''}" data-h="${esc(h.host)}" tabindex="0" title="${hostF===h.host?'Click to show all hosts':'Click to filter requests to this host'}"><td class="host">${hostName(h.host)}</td><td class="num">${h.n}</td><td class="num">${h.err?`<span class="pill ${pc}">${h.err}</span>`:'<span style="color:var(--dim)">0</span>'}</td><td class="num">${Math.round(h.rate*100)}%</td><td class="num opt">${fmtMs(h.time)}</td></tr>`}).join('')}</tbody></table></div>
@@ -1009,6 +1014,7 @@ function render(){
   const pickR=k=>{repF=repF===k?null:k;if(repF!==null){filter='all';hostF=null;query=''}render();$('#q').scrollIntoView({block:'nearest'})};
   document.querySelectorAll('tr.rp').forEach(r=>{r.onclick=()=>pickR(r.dataset.k);r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickR(r.dataset.k)}}});
   const rcl=$('#repClear');if(rcl)rcl.onclick=()=>{repF=null;render()};
+  const sd=$('#sanDl');if(sd)sd.onclick=downloadSanitized;
   const hop=k=>{selected=k;drawRows();detail(entries[k])};
   document.querySelectorAll('.hop[data-i],tr.z').forEach(h=>{h.onclick=()=>hop(+h.dataset.i);h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();hop(+h.dataset.i)}}});
 }
@@ -1092,11 +1098,107 @@ function issuesCSV(){
 function downloadCSV(){
   if(!entries.length)return toast('This HAR has no requests to export');
   const {n,text}=issuesCSV();
-  if(!n)return toast('Nothing failed or was slow, so there\'s nothing to export');  const t=Date.parse(entries.slice().sort((p,q)=>p.start-q.start)[0].e.startedDateTime),iso=isNaN(t)?'':new Date(t).toISOString(),stamp=iso?'-'+iso.slice(0,10)+'-'+iso.slice(11,16).replace(':',''):'';
-  const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
-  a.href=url;a.download='har-failed-slow'+stamp+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  if(!n)return toast('Nothing failed or was slow, so there\'s nothing to export');
+  saveFile(text,'text/csv;charset=utf-8','har-failed-slow'+capStamp()+'.csv');
   toast(`Downloaded ${n} request${n>1?'s':''} as CSV`);
 }
+// "-2026-11-18-1742" from the first request's start time (UTC), for file names.
+function capStamp(){const t=Date.parse(entries.slice().sort((p,q)=>p.start-q.start)[0]?.e.startedDateTime),iso=isNaN(t)?'':new Date(t).toISOString();return iso?'-'+iso.slice(0,10)+'-'+iso.slice(11,16).replace(':',''):''}
+function saveFile(text,type,name){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+// Sanitized HAR: a copy that's safe to attach to a ticket or forward to engineering. Cookie and Set-Cookie values,
+// Authorization and API-key/token headers, token-like query parameters, secret JSON fields, bearer tokens, JWTs and the
+// local part of email addresses are replaced with REDACTED. Header names, cookie names and attributes, URLs, statuses and
+// timings are kept, so the copy still analyzes the same way (the cookie checks still work on it). Every value removed is
+// remembered and the finished copy is searched for it, so a token echoed somewhere unexpected (a Referer, an initiator
+// stack, another response body) is replaced too. Binary (base64) bodies are left as they are.
+const RX='REDACTED';
+const SAN_Q=/^(access_?token|id_?token|refresh_?token|auth_?token|token|code|sig|signature|api_?key|apikey|key|client_?secret|secret|password|passwd|pwd|session_?id|sessionid|sid|jwt|assertion|samlresponse|ticket|otp|x-amz-(signature|credential|security-token)|x-goog-(signature|credential))$/i,SAN_SUF=/(token|secret|password|signature)$/i;
+const SAN_H=/^(authorization|proxy-authorization|cookie|set-cookie)$|api-?key|token|secret|password|session|signature/i;
+const SAN_K=/^(password|passwd|pwd|secret|client_?secret|token|access_?token|id_?token|refresh_?token|api_?key|apikey|authorization|auth_?token|session_?id|sessionid|otp|ssn|card_?number|cvv|cvc|private_?key)$/i;
+const SAN_CAT=[['ck','Cookie values sent (Cookie header)'],['sc','Cookie values set (Set-Cookie)'],['auth','Authorization headers'],['hk','API-key and token headers'],['q','Token-like URL parameters'],['jk','Secret fields in JSON bodies'],['jwt','JWTs in bodies or URLs'],['br','Bearer tokens in bodies'],['pw','Passwords in URLs'],['em','Email addresses (domain kept)'],['left','Other copies of a removed value']];
+function sensQ(n){let d=n;try{d=decodeURIComponent(n)}catch{}d=d.replace(/\[\]$/,'');return SAN_Q.test(d)||SAN_SUF.test(d)}
+function sensK(k){return typeof k==='string'&&(SAN_K.test(k)||/(token|secret|password)$/i.test(k))}
+// full=false is for JS and CSS bodies: only JWTs and bearer tokens, since "?code=" or "a@b.c" in minified code isn't a secret.
+function scrubText(s,T,full){
+  if(typeof s!=='string'||!s)return s;
+  if(full){
+    s=s.replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^\/\s@:?#"'<>]+):([^\/\s@?#"'<>]+)@/gi,(m,p,u,pw)=>pw===RX?m:(T('pw','',pw),p+u+':'+RX+'@'));
+    s=s.replace(/(^|[?&#])([^=&#?\s"'<>]+)=([^&#\s"'<>]*)/g,(m,p,n,v)=>{if(!v||v===RX||!sensQ(n))return m;let d=n;try{d=decodeURIComponent(n)}catch{}T('q',d,v);return p+n+'='+RX});
+  }
+  s=s.replace(/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g,m=>(T('jwt','',m),RX));
+  s=s.replace(/\b(Bearer|Basic)(\s+|%20|\+)([A-Za-z0-9\-._~+/]+=*)/gi,(m,k,sp,v)=>v===RX||(!/\d/.test(v)&&v.length<20)?m:(T('br',k,v),k+sp+RX));
+  if(full)s=s.replace(/([A-Za-z0-9._%+-]+)(@|%40)([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,24}))\b/g,(m,l,at,d,tld)=>l===RX||/^(png|jpe?g|gif|svg|webp|avif|ico|js|mjs|css|map|woff2?|ttf|html?)$/i.test(tld)?m:(T('em',''),RX+at+d));
+  return s;
+}
+function scrubBody(s,mime,T){
+  if(typeof s!=='string'||!s)return s;
+  const m=String(mime||'').toLowerCase(),code=/javascript|ecmascript|css/.test(m);
+  if(!code&&(m.includes('json')||/^\s*[\[{]/.test(s))){let j,ch=false;try{j=JSON.parse(s)}catch{j=undefined}
+    if(j!==undefined){
+      const w=(v,k)=>{if(sensK(k)&&(typeof v==='string'||typeof v==='number')){if(v===''||v===RX)return v;T('jk',k,v);ch=true;return RX}
+        if(typeof v==='string'){const t=scrubText(v,T,true);if(t!==v)ch=true;return t}
+        if(Array.isArray(v))return v.map(x=>w(x,null));
+        if(v&&typeof v==='object'){for(const key of Object.keys(v))v[key]=w(v[key],key);return v}return v};
+      const r=w(j,null);return ch?JSON.stringify(r):s}}
+  return scrubText(s,T,!code);
+}
+function b64T(o){return o.encoding==='base64'&&/json|text\/|javascript|xml|x-www-form-urlencoded/i.test(String(o.mimeType||''))}
+function b64Text(s){try{return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)))}catch{return null}}
+function textB64(s){const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=32768)o+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(o)}
+function sanitizeHAR(doc){
+  const out=JSON.parse(JSON.stringify(doc)),cats=new Map(),secrets=new Set();
+  const T=(k,name,v,min=8)=>{const c=cats.get(k)||{n:0,names:new Set()};c.n++;if(name)c.names.add(String(name));cats.set(k,c);if(v!=null){v=String(v);if(v.length>=min&&v!==RX)secrets.add(v)}};
+  const kv=(p,cat,min)=>{const i=p.indexOf('=');if(i<0)return p;const n=p.slice(0,i).trim(),v=p.slice(i+1).trim();if(!v||v===RX)return p;T(cat,n,v,min);return p.slice(0,i+1)+RX};
+  const hdrs=list=>Array.isArray(list)&&list.forEach(h=>{if(!h||typeof h!=='object'||typeof h.value!=='string'||!h.value)return;const n=String(h.name??'').toLowerCase(),v=h.value;
+    if(n==='cookie')h.value=v.split(/;\s*/).map(p=>kv(p,'ck',16)).join('; ');
+    else if(n==='set-cookie')h.value=v.split('\n').map(line=>{const [first,...rest]=line.split(';');return [kv(first,'sc',16),...rest].join(';')}).join('\n');
+    else if(n==='authorization'||n==='proxy-authorization'){const m=v.trim().match(/^(\S+)\s+([\s\S]+)$/);if(m&&m[2]!==RX){T('auth',m[1],m[2]);h.value=m[1]+' '+RX}else if(!m&&v!==RX){T('auth','',v);h.value=RX}}
+    else if(SAN_H.test(n)&&v!==RX){T('hk',h.name,v);h.value=RX}});
+  const ckArr=(list,cat)=>Array.isArray(list)&&list.forEach(c=>{if(c&&typeof c==='object'&&typeof c.value==='string'&&c.value&&c.value!==RX){if(c.value.length>=16)secrets.add(c.value);c.value=RX}});
+  const params=list=>Array.isArray(list)&&list.forEach(q=>{if(q&&typeof q==='object'&&typeof q.value==='string'&&q.value&&q.value!==RX&&sensQ(String(q.name??''))){if(q.value.length>=8)secrets.add(q.value);q.value=RX}});
+  const bodyOf=(o,mime)=>{if(!o||typeof o.text!=='string')return;
+    if(o.encoding==='base64'){if(!b64T(o))return;const t=b64Text(o.text);if(t===null)return;const r=scrubBody(t,mime,T);if(r!==t)o.text=textB64(r);return}
+    o.text=scrubBody(o.text,mime,T)};
+  const list=Array.isArray(out?.log?.entries)?out.log.entries:[];
+  list.forEach(e=>{if(!e||typeof e!=='object')return;const rq=e.request||{},rs=e.response||{};
+    hdrs(rq.headers);hdrs(rs.headers);ckArr(rq.cookies);ckArr(rs.cookies);params(rq.queryString);
+    if(rq.postData&&typeof rq.postData==='object'){params(rq.postData.params);bodyOf(rq.postData,rq.postData.mimeType)}
+    if(rs.content&&typeof rs.content==='object')bodyOf(rs.content,rs.content.mimeType);
+    if(Array.isArray(e._webSocketMessages))e._webSocketMessages.forEach(m=>{if(m&&typeof m.data==='string')m.data=scrubBody(m.data,'',T)})});
+  // Everything else (URLs, Referer and Location headers, initiator stacks, page titles…) gets the text rules, then every
+  // string gets any leftover copy of a removed value replaced. Bodies were already scrubbed with their own rules above.
+  // Text bodies stored as base64 are decoded for the leftover check and re-encoded only if something changed.
+  const walk=(o,inMsg,fn)=>{for(const k of Object.keys(o)){const v=o[k];
+    if(typeof v==='string'){const body=k==='text'||(inMsg&&k==='data');
+      if(body&&o.encoding==='base64'){if(!b64T(o))continue;const t=b64Text(v);if(t===null)continue;const r=fn(t,body);if(r!==t)o[k]=textB64(r)}else o[k]=fn(v,body)}
+    else if(v&&typeof v==='object')walk(v,inMsg||k==='_webSocketMessages',fn)}};
+  let sec=[],clean=true;
+  if(out&&typeof out==='object'){walk(out,false,(v,body)=>body?v:scrubText(v,T,true));
+    sec=[...secrets].sort((p,q)=>q.length-p.length).flatMap(v=>{let e=v;try{e=encodeURIComponent(v)}catch{}return e!==v?[v,e]:[v]});
+    if(sec.length){walk(out,false,v=>{for(const x of sec)if(v.includes(x)){T('left','');v=v.split(x).join(RX)}return v});
+      walk(out,false,v=>{if(clean&&sec.some(x=>v.includes(x)))clean=false;return v})}}
+  const rows=SAN_CAT.filter(([k])=>cats.has(k)).map(([k,l])=>({k,l,n:cats.get(k).n,names:[...cats.get(k).names]}));
+  const total=rows.reduce((s,r)=>s+r.n,0);
+  if(out?.log&&typeof out.log==='object'){const note=`Sanitized with HAR Analyzer (https://rajprasad19.github.io/har-analyzer/): ${total?rows.map(r=>r.n+' × '+r.l.toLowerCase()).join(', ')+' replaced with '+RX:'no sensitive values found'}.`;
+    out.log.comment=(typeof out.log.comment==='string'&&out.log.comment?out.log.comment+'\n':'')+note}
+  return {doc:out,rows,total,clean,checked:secrets.size,entries:list.length};
+}
+function sanitized(){return sanMemo||(sanMemo=sanitizeHAR(harDoc))}
+function sanHTML(s){
+  const nm=r=>r.names.length?': '+r.names.slice(0,6).map(n=>'<code>'+esc(clip(n,40))+'</code>').join(', ')+(r.names.length>6?` and ${r.names.length-6} more`:''):'';
+  const btn=`<div class="acts"><button class="primary" id="sanDl">Download sanitized HAR</button><span class="note">Your original file isn't changed.</span></div>`;
+  if(!s.total)return `<div class="chains"><div class="chain ok san"><b>No secrets found in this HAR</b><span class="why">No cookie values, Authorization or API-key headers, token-like URL parameters, secret JSON fields, JWTs or email addresses. The sanitized copy only adds a note in log.comment saying it was checked.</span>${btn}</div></div>`;
+  return `<div class="chains"><div class="chain info san"><b>A copy with ${s.total} sensitive value${s.total>1?'s':''} replaced by ${RX}</b><span class="why">HARs carry live session cookies and tokens, so anyone holding one can act as the customer until they expire. This copy keeps every request, header name, cookie name and attribute, URL, status and timing, so the cookie, CORS, redirect and timing checks still work on it. The tokens are gone, so the token expiry check won't. ${s.clean?'Checked the finished copy: none of the removed secrets appear anywhere in it.':'Some removed values could still be found in the copy, so look it over before sharing.'}</span>
+    <span class="lbl">What gets replaced</span><ul class="probs">${s.rows.map(r=>`<li><span class="pill ${r.k==='left'?'info':'warn'}">${r.n}</span><span>${esc(r.l)}${nm(r)}</span></li>`).join('')}</ul>${btn}</div></div>`;
+}
+function downloadSanitized(){
+  if(!harDoc||!entries.length)return toast('Load a HAR first');
+  const s=sanitized(),base=srcName?srcName.replace(/\.(har|json)$/i,''):'capture'+capStamp();
+  saveFile(JSON.stringify(s.doc,null,2),'application/json',base+'.sanitized.har');
+  toast(s.total?`Downloaded a sanitized copy (${s.total} value${s.total>1?'s':''} removed)`:'Downloaded a copy: nothing sensitive was found');
+}
+
 
 function makeSample(){
   const base=Date.parse('2026-11-18T17:42:10.000Z');let off=0;
@@ -1114,7 +1216,7 @@ function makeSample(){
       response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire,...(extra.err?{_error:extra.err}:{})},
       cache:{},timings,serverIPAddress:extra.ip||'104.18.22.61',_resourceType:extra.rt||''}};
   const E=[
-    mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),
+    mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,reqH:{cookie:'__Host-acme_prefs=theme%3Ddark; acme_session=s%3A7Lw2Qe0.Xv5nB8rT1kPz; acme_onboarding=step-3'},sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),
     // Grammarly injects a stylesheet from the extension into the page: harmless here, but it shows up under Environment.
     mk('GET','chrome-extension://kbfnbcaeplbcioakkpcpgfkobkghlhen/src/css/Grammarly-fonts.css',200,'text/css',2140,{wait:1,recv:1},{rt:'stylesheet',gap:0,ip:''}),
     // The main bundle is 1.8 MB and the app server sends it (and the CSS) without gzip or br. Both are fingerprinted, yet the
@@ -1135,7 +1237,7 @@ function makeSample(){
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,resH:{'x-request-id':'req_7Hc2M4bLq'}}),
     mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),
     // The customer's ad blocker stops the analytics call before it leaves the browser.
-    mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:'',err:'net::ERR_BLOCKED_BY_CLIENT'}),
+    mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:'',err:'net::ERR_BLOCKED_BY_CLIENT',reqH:{'x-api-key':'tpa_live_8c41f9e2b7d05a63'}}),
     // The notification bell re-fetches on every render with a cache-busting ?_= param, until the API starts returning 429.
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732611',200,'application/json',58,{wait:66,recv:1},{rt:'fetch',conn:158,ssl:352,gap:30,resH:{'x-request-id':'req_7Hc2Mx1Aa'},body:'{"unread":3}'}),
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732794',200,'application/json',58,{wait:63,recv:1},{rt:'fetch',conn:161,ssl:338,gap:180,resH:{'x-request-id':'req_7Hc2Mx4Bc'},body:'{"unread":3}'}),
@@ -1190,19 +1292,20 @@ function makeSample(){
   return JSON.stringify({log:{version:'1.2',creator:{name:'WebInspector',version:'537.36'},pages:[{startedDateTime:new Date(base).toISOString(),id:'page_1',title:'https://app.acmecloud.io/dashboard',pageTimings:{onContentLoad:1240,onLoad:2310}}],entries:E}},null,2);
 }
 
-$('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
-$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
+$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
+$('#san').onclick=downloadSanitized;
 $('#closeDetail').onclick=()=>{$('#detailPanel').style.display='none';selected=-1;render()};
 $('#slow').oninput=()=>render();
 $('#large').oninput=()=>render();
-let deb;$('#raw').oninput=()=>{clearTimeout(deb);deb=setTimeout(()=>{const v=$('#raw').value.trim();if(v)load(v)},400)};
+let deb;$('#raw').oninput=()=>{clearTimeout(deb);deb=setTimeout(()=>{const v=$('#raw').value.trim();if(v){srcName='';load(v)}},400)};
 const d=$('#drop'),f=$('#file');d.onclick=()=>f.click();
-f.onchange=()=>f.files[0]&&f.files[0].text().then(t=>{$('#raw').value=t.length>200000?'(large file loaded; not shown here)':t;load(t)});
+f.onchange=()=>f.files[0]&&f.files[0].text().then(t=>{srcName=f.files[0]?.name||'';$('#raw').value=t.length>200000?'(large file loaded; not shown here)':t;load(t)});
 ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('over')}));
 ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.remove('over')}));
-d.addEventListener('drop',e=>{const file=e.dataTransfer.files[0];if(file)file.text().then(t=>{$('#raw').value=t.length>200000?'(large file loaded; not shown here)':t;load(t)})});
+d.addEventListener('drop',e=>{const file=e.dataTransfer.files[0];if(file)file.text().then(t=>{srcName=file.name||'';$('#raw').value=t.length>200000?'(large file loaded; not shown here)':t;load(t)})});
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)&&$('#q')){e.preventDefault();$('#q').focus()}});
 if(location.hash==='#sample')$('#sample').click();
 </script>
