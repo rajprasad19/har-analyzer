@@ -156,6 +156,19 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .env .hops{margin-top:5px}
 @media (max-width:600px){.env .kv{grid-template-columns:minmax(0,1fr);gap:0}.env .kv dd{margin-bottom:9px}.env .kv dd:last-child{margin-bottom:0}}
 .chain.ok{border-left-color:var(--ok)}
+.trc>b{overflow-wrap:anywhere}
+.trc .tl{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.trc .tl>li{min-width:0}
+.trc .hop .at{flex:none;color:var(--dim);font:12px var(--mono)}
+.trc .kv{grid-template-columns:minmax(120px,max-content) minmax(0,1fr);gap:3px 12px;margin:2px 0 0 26px;font-size:12.5px}
+.trc .kv dt{overflow-wrap:anywhere}
+.trc .kv dd{word-break:normal;overflow-wrap:anywhere;min-width:0}
+.trc .kv dd>small{color:var(--dim);font-size:11.5px;margin-left:8px}
+code.tid{cursor:pointer;border-radius:4px;padding:0 3px;margin-left:-3px}
+code.tid:hover,code.tid:focus-visible{background:var(--bg);color:var(--accent);outline:none}
+.trc .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.trc .acts .note{margin:0}
+@media (max-width:600px){.trc .kv{grid-template-columns:minmax(0,1fr);gap:0;margin-left:8px}.trc .kv dd{margin-bottom:6px}.trc .kv dd>small{display:block;margin-left:0}.trc .hop{flex-wrap:wrap;row-gap:2px}.trc .hop .u{flex:1 1 calc(100% - 60px)}.trc .hop .at{margin-left:26px}}
 .jwt>b{overflow-wrap:anywhere}
 .jwt .kv{grid-template-columns:minmax(84px,max-content) minmax(0,1fr);gap:5px 14px;margin:2px 0 8px}
 .jwt .kv dd{word-break:normal;overflow-wrap:anywhere;min-width:0}
@@ -175,7 +188,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 <div class="wrap">
   <header class="top">
     <div class="brand"><div class="mark">HAR</div><div><h1>HAR Analyzer</h1><p class="tag">Drop in a browser network export. See what failed, what was slow and the likely cause.</p></div></div>
-    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="san" disabled title="A copy of this HAR with cookie values, auth and API-key headers, token-like URL parameters, secret JSON fields and email addresses replaced with REDACTED, safe to attach to a ticket">Download sanitized HAR</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body, dropped-cookie, expired-token and failed WebSocket/SSE requests with status, timing, request ID and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
+    <div class="actions"><button class="primary" id="sample">Load sample HAR</button><button id="copy" disabled>Copy summary for ticket</button><button id="san" disabled title="A copy of this HAR with cookie values, auth and API-key headers, token-like URL parameters, secret JSON fields and email addresses replaced with REDACTED, safe to attach to a ticket">Download sanitized HAR</button><button id="csv" disabled title="Failed, slow, CORS-blocked, error-in-body, dropped-cookie, expired-token and failed WebSocket/SSE requests with status, timing, request and trace IDs and start time">Download CSV</button><button class="ghost" id="clear">Clear</button></div>
   </header>
 
   <div class="grid">
@@ -214,6 +227,7 @@ const $=s=>document.querySelector(s);
 let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,srcName='';
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch{toast('Clipboard blocked by the browser')}}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
 function fmtB(b){if(b==null||b<0)return '—';if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1)+' KB';return (b/1048576).toFixed(2)+' MB'}
 function fmtMs(ms){if(ms==null||ms<0)return '—';return ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(2)+' s'}
@@ -302,7 +316,7 @@ function analyze(){
     F.push([ch.list.some(y=>y.fp||(y.full&&y.wire>=51200))?'warn':'info',`${n} static asset${n>1?'s':''} not cached well`,`Worst: ${nm(c)} ${c.why}. ${c.fp?`Its name has a content hash, so it's safe to cache for a year: Cache-Control: ${c.should}.`:`It should send Cache-Control: ${c.should}, or get a content hash in its name and be cached for a year.`}${ch.fullBytes>(c.full?c.wire:0)?` Across all ${n}, ${fmtB(ch.fullBytes)} is downloaded again on every visit.`:''} This is a common reason an app is "slow every time I open it" even on a good connection, and it's a server or CDN setting rather than a code change. What each one sent and should send is listed under Caching.`])}
   const mixed=entries.filter(x=>x.url.startsWith('http:'));if(mixed.length)F.push(['warn','Insecure http:// requests',`${mixed.length} request(s) over plain HTTP. Browsers may block these as mixed content.`]);
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  return {F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv};
+  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -963,6 +977,61 @@ function envLines(red){
   return L;
 }
 
+// Trace and correlation IDs: the IDs engineering searches their logs and tracing tools by, pulled from the request and
+// response headers of every failed or slow request. Known headers get a label and, where the header packs more than the
+// ID (traceparent, X-Ray, b3, sentry-trace, Cloud Trace), just the trace ID is kept; any other header named like
+// x-<something>-request-id, correlation-id, trace-id or transaction-id is picked up too. The same value seen in both
+// directions (a traceparent echoed back) is listed once.
+const TID=new Map([['x-request-id','Request ID'],['request-id','Request ID'],['x-correlation-id','Correlation ID'],['correlation-id','Correlation ID'],
+  ['traceparent','W3C trace ID'],['traceresponse','W3C trace ID'],['x-amzn-trace-id','AWS X-Ray'],['x-amzn-requestid','AWS request ID'],['x-amz-request-id','AWS S3 request ID'],
+  ['x-amz-cf-id','CloudFront'],['x-amz-apigw-id','API Gateway'],['apigw-requestid','API Gateway'],['x-b3-traceid','Zipkin B3'],['b3','Zipkin B3'],
+  ['x-datadog-trace-id','Datadog'],['x-cloud-trace-context','Google Cloud Trace'],['sentry-trace','Sentry'],['cf-ray','Cloudflare Ray'],
+  ['x-ms-request-id','Azure request ID'],['x-ms-client-request-id','Azure client request ID'],['x-azure-ref','Azure Front Door'],['x-vercel-id','Vercel'],['x-github-request-id','GitHub'],['x-trace-id','Trace ID']]);
+const TID_GEN=/^(x-)?([a-z0-9]+-)*(request|req|correlation|corr|trace|transaction|txn)-?id$/i;
+function tidVal(n,v){
+  v=String(v??'').trim();if(!v||v.length>256||/[\r\n]/.test(v))return '';
+  let m;
+  if(n==='traceparent'||n==='traceresponse')return (m=v.match(/^[0-9a-f]{2}-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}/i))&&!/^0+$/.test(m[1])?m[1].toLowerCase():'';
+  if(n==='x-amzn-trace-id')return (m=v.match(/(?:^|;)\s*Root=([^;\s]+)/i))?m[1]:v;
+  if(n==='b3'||n==='sentry-trace'){const t=v.split('-')[0];return /^[0-9a-f]{16,32}$/i.test(t)&&!/^0+$/.test(t)?t.toLowerCase():''}
+  if(n==='x-cloud-trace-context')v=v.split('/')[0];
+  return /^(0+|-|null|undefined|none)$/i.test(v)?'':v;
+}
+function tidLabel(n){return TID.get(n)||(/corr/.test(n)?'Correlation ID':/trace/.test(n)?'Trace ID':/transaction|txn/.test(n)?'Transaction ID':'Request ID')}
+function idsOf(x){
+  const out=[],seen=new Map();
+  [['down',x.e.response?.headers],['up',x.e.request?.headers]].forEach(([dir,list])=>(Array.isArray(list)?list:[]).forEach(h=>{
+    const n=String(h?.name??'').trim().toLowerCase();if(!TID.has(n)&&!TID_GEN.test(n))return;
+    const v=tidVal(n,h?.value);if(!v)return;const p=seen.get(v);if(p){if(p.dir!==dir)p.dir='both';return}
+    const o={n,name:String(h.name).trim(),v,dir,label:tidLabel(n)};seen.set(v,o);out.push(o)}));
+  return out;
+}
+const TID_DIR={down:'returned by the server',up:'sent by the browser',both:'sent and returned'},TID_ARR={down:'↓',up:'↑',both:'↕'};
+// Failed, slow, error-in-body, failed-preflight and never-opened live requests, in the order they happened.
+function traceRows(a){
+  const why=new Map();a.hid.forEach(h=>why.set(h.x.i,'error in body'));a.cf.forEach(c=>why.set(c.x.i,'preflight failed'));a.lv.failed.forEach(c=>why.set(c.x.i,'never opened'));a.slowL.forEach(x=>why.set(x.i,fmtMs(x.time)));
+  const xs=[...new Set([...a.fail,...a.slowL,...a.hid.map(h=>h.x),...a.cf.map(c=>c.x),...a.lv.failed.map(c=>c.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const all=xs.map(x=>({x,ids:idsOf(x),why:why.get(x.i)||''}));
+  return {all,withIds:all.filter(r=>r.ids.length)};
+}
+function traceText(t,red){
+  const U=x=>red?x.host+x.path.split('?')[0]:x.url,L=[],vals=new Set();
+  t.withIds.forEach(r=>{L.push(`${r.x.status||'ERR'} ${r.x.method} ${U(r.x)} at ${r.x.e.startedDateTime||'?'}`);r.ids.forEach(d=>{vals.add(d.v);L.push(`  ${d.name} (${d.label}, ${TID_DIR[d.dir]}): ${d.v}`)});L.push('')});
+  if(vals.size)L.push('Log search: '+[...vals].map(v=>'"'+v.replace(/"/g,'\\"')+'"').join(' OR '));
+  return L.join('\n');
+}
+function traceHTML(t){
+  const n=t.all.length,w=t.withIds.length,MAX=10,miss=n-w;
+  if(!w)return `<div class="chains"><div class="chain trc"><b>${n>1?`None of the ${n} failed or slow requests carry a`:'The failed or slow request has no'} request or trace ID</b><span class="why">No x-request-id, traceparent, cf-ray, X-Ray, B3, Datadog or similar header in either direction. Escalate with the exact timestamps and server IPs instead (they're in the ticket summary and the CSV), and ask engineering whether the API can return a request ID: it makes the next escalation much faster.</span></div></div>`;
+  const pc=x=>x.status>=500||x.status===0?'bad':x.status>=400?'warn':'info';
+  const items=t.withIds.slice(0,MAX).map(r=>{const x=r.x;
+    return `<li><div class="hop" data-i="${x.i}" tabindex="0" title="${esc(x.url)}"><span class="pill ${pc(x)}">${x.status||'ERR'}</span><span class="u">${esc(x.method)} <small>${esc(x.host)}</small> ${esc(x.path.split('?')[0])}</span>${r.why?`<span class="at">${esc(r.why)}</span>`:''}</div>
+      <dl class="kv">${r.ids.map(d=>`<dt title="${esc(TID_DIR[d.dir])}">${esc(d.name)} ${TID_ARR[d.dir]}</dt><dd><code class="tid" tabindex="0" role="button" data-v="${esc(d.v)}" title="Click to copy">${esc(d.v)}</code><small>${esc(d.label)}</small></dd>`).join('')}</dl></li>`}).join('');
+  return `<div class="chains"><div class="chain info trc"><b>${w===n?(n>1?`All ${n}`:'The one'):`${w} of ${n}`} failed or slow request${n>1?'s':''} ${w>1?'carry':'carries'} a request or trace ID</b><span class="why">These are what engineering searches their logs and tracing tools by (Datadog, Splunk, CloudWatch, X-Ray, Kibana…), so the escalation points at the exact request instead of a timestamp. ↓ came back from the server; ↑ was sent by the browser's tracing agent, so it exists even when no response did. Click an ID to copy it, or a request to see its headers.${miss?` ${miss} other${miss>1?'s':''} had no ID, so use ${miss>1?'their':'its'} timestamp${miss>1?'s':''}.`:''}</span>
+    <ul class="tl">${items}</ul>${w>MAX?`<p class="note" style="margin:8px 0 0">Showing ${MAX} of ${w}. Copy all IDs includes every one.</p>`:''}
+    <div class="acts"><button class="primary" id="tidCopy">Copy all IDs</button><span class="note">One block per request, plus a ready-made log search. Follows the redaction setting.</span></div></div></div>`;
+}
+
 function render(){
   if(!entries.length)return;
   const a=analyze(),total=Math.max(...entries.map(x=>x.start+x.time)),bytes=entries.reduce((s,x)=>s+(x.size>0?x.size:0),0);
@@ -996,6 +1065,7 @@ function render(){
   ${a.sz.list.length?`<h3 class="sec">Size &amp; compression · ${a.sz.list.length}</h3>${sizeHTML(a.sz)}`:''}
   ${a.ch.list.length?`<h3 class="sec">Caching · ${a.ch.list.length} of ${a.ch.checked} static asset${a.ch.checked>1?'s':''}</h3>${cacheHTML(a.ch)}`:''}
   ${a.su.hosts.length?`<h3 class="sec">Connection setup · ${a.su.flagged.length?a.su.flagged.length+' host'+(a.su.flagged.length>1?'s':'')+' flagged':'network vs server'}</h3>${setupHTML(a.su)}`:''}
+  ${a.tr.all.length?`<h3 class="sec">Trace IDs · ${a.tr.withIds.length} of ${a.tr.all.length} failed or slow</h3>${traceHTML(a.tr)}`:''}
   ${(s=>`<h3 class="sec">Share safely · ${s.total?s.total+' sensitive value'+(s.total>1?'s':'')+' found':'nothing to remove'}</h3>${sanHTML(s)}`)(sanitized())}
   <h3 class="sec">Hosts · ${hs.length}</h3>
   <div class="tablewrap hostwrap"><table id="hosts"><thead><tr><th>Host</th><th class="num">Requests</th><th class="num">Errors</th><th class="num">Error rate</th><th class="num opt">Total time</th></tr></thead><tbody>${hs.map(h=>{const pc=h.err?(h.rate>=.5?'bad':'warn'):'ok';
@@ -1015,6 +1085,8 @@ function render(){
   document.querySelectorAll('tr.rp').forEach(r=>{r.onclick=()=>pickR(r.dataset.k);r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickR(r.dataset.k)}}});
   const rcl=$('#repClear');if(rcl)rcl.onclick=()=>{repF=null;render()};
   const sd=$('#sanDl');if(sd)sd.onclick=downloadSanitized;
+  const tc=$('#tidCopy');if(tc)tc.onclick=()=>copyText(traceText(a.tr,$('#redact').value==='1'),`Copied ${a.tr.withIds.reduce((n,r)=>n+r.ids.length,0)} IDs from ${a.tr.withIds.length} request${a.tr.withIds.length>1?'s':''}`);
+  document.querySelectorAll('code.tid').forEach(c=>{c.onclick=()=>copyText(c.dataset.v,'Copied '+c.dataset.v);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click()}}});
   const hop=k=>{selected=k;drawRows();detail(entries[k])};
   document.querySelectorAll('.hop[data-i],tr.z').forEach(h=>{h.onclick=()=>hop(+h.dataset.i);h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();hop(+h.dataset.i)}}});
 }
@@ -1041,7 +1113,7 @@ function detail(x){
   const body=e.response?.content?.text;
   $('#detailPanel').style.display='';
   $('#detail').innerHTML=`<div class="grid" style="grid-template-columns:1fr 1fr">
-  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd></dl>
+  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
   ${body?`<h3 class="sec">Response body</h3><pre class="out">${esc(body.length>3000?body.slice(0,3000)+'\n… (truncated)':body)}</pre>`:''}</div>
@@ -1053,6 +1125,11 @@ function summary(){
   const a=analyze(),red=$('#redact').value==='1',U=x=>red?x.host+x.path.split('?')[0]:x.url;
   const L=['**HAR summary**',`- ${entries.length} requests, ${a.fail.length} failed, ${a.slowL.length} slow (≥ ${$('#slow').value} ms)`,'','**Environment**',...envLines(red),'','**Findings**',...a.F.map(f=>`- ${f[1]}: ${f[2]}`)];
   if(a.fail.length){L.push('','**Failed requests**');a.fail.slice(0,10).forEach(x=>L.push(`- \`${x.status||'ERR'} ${x.method} ${U(x)}\` at ${x.e.startedDateTime}${hdr(x.e.response?.headers,'x-request-id')?' (request id '+hdr(x.e.response.headers,'x-request-id')+')':''}`))}
+  if(a.tr.all.length){L.push('','**Trace and request IDs**');
+    if(!a.tr.withIds.length)L.push(`- None of the ${a.tr.all.length} failed or slow requests carried a request or trace ID. Use the timestamps.`);
+    else{a.tr.withIds.slice(0,10).forEach(r=>L.push(`- \`${r.x.status||'ERR'} ${r.x.method} ${U(r.x)}\` at ${r.x.e.startedDateTime}: ${r.ids.map(d=>d.name+' `'+d.v+'`'+(d.dir==='up'?' (sent)':'')).join(', ')}`));
+      if(a.tr.withIds.length>10)L.push(`- …and ${a.tr.withIds.length-10} more`);
+      const vs=[...new Set(a.tr.withIds.flatMap(r=>r.ids.map(d=>d.v)))];L.push(`- Log search: \`${vs.slice(0,20).map(v=>'"'+v.replace(/"/g,'\\"')+'"').join(' OR ')}\`${vs.length>20?' (first 20)':''}`)}}
   if(a.cf.length){L.push('','**CORS preflight failures**');a.cf.slice(0,5).forEach(c=>{const b=c.blocked!==null?entries[c.blocked]:null;L.push(`- \`OPTIONS ${U(c.x)}\` for ${c.reqM||'?'} from ${c.origin||'unknown origin'}: ${c.probs.map(p=>p.short).join('; ')}. ${b?(b.status===0?'Blocked the '+b.method+' (status 0)':'The '+b.method+' got '+b.status):'The '+(c.reqM||'real request')+' was never sent'}. Needs: ${c.fix.map(l=>l.startsWith('HTTP/')?'a 204 status':l).join(' / ')}`)})}
   if(a.hid.length){L.push('','**Errors inside 2xx responses**');a.hid.slice(0,10).forEach(h=>L.push(`- \`${h.x.status} ${h.x.method} ${U(h.x)}\`${h.op?' ('+(h.gql?'GraphQL ':'')+h.op+')':''} at ${h.x.e.startedDateTime}: ${h.items.slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,200)+(it.path?' (at '+it.path+')':'')).join('; ')}${h.items.length>3?'; +'+(h.items.length-3)+' more':''}${hdr(h.x.e.response?.headers,'x-request-id')?' (request id '+hdr(h.x.e.response.headers,'x-request-id')+')':''}`));if(a.hid.length>10)L.push(`- …and ${a.hid.length-10} more`)}
   if(a.rc.length){const RU=u=>red?shortU(u):u;L.push('','**Redirect chains**');a.rc.slice(0,5).forEach(c=>{const hs=c.urls.slice(0,12).map(u=>'`'+RU(u)+'`');L.push(`- ${c.loop?'Loop, repeats after '+c.loopAt+' hop'+(c.loopAt>1?'s':''):c.n+' redirects'}: ${hs.join(' → ')}${c.urls.length>12?' → …':''}`)})}
@@ -1090,9 +1167,9 @@ function issuesCSV(){
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
   const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c]));
   const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
-  const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Started'];
-  const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait;
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',hdr(rh,'x-request-id')||hdr(rh,'cf-ray'),x.e.startedDateTime||''].map(csvCell).join(',')});
+  const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
+  const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -1215,6 +1292,10 @@ function makeSample(){
     return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36','sec-ch-ua':'"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"','sec-ch-ua-mobile':'?0','sec-ch-ua-platform':'"macOS"',...((a=>a?{authorization:'Bearer '+a}:{})(extra.auth??(method!=='OPTIONS'&&url.startsWith('https://api.acmecloud.io/')?apiTok:null))),...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:'application/json',text:extra.post}}:{})},
       response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire,...(extra.err?{_error:extra.err}:{})},
       cache:{},timings,serverIPAddress:extra.ip||'104.18.22.61',_resourceType:extra.rt||''}};
+  // The app runs a browser tracing agent (RUM) that adds a W3C traceparent to some API calls, so those can be found in the
+  // tracing tool even without the server's x-request-id. The export gateway also returns an AWS X-Ray trace header, and the
+  // analytics vendor and the uploads host sit behind Cloudflare, which stamps a cf-ray on every response.
+  const tp=(t,sp)=>({traceparent:'00-'+t+'-'+sp+'-01'});
   const E=[
     mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,reqH:{cookie:'__Host-acme_prefs=theme%3Ddark; acme_session=s%3A7Lw2Qe0.Xv5nB8rT1kPz; acme_onboarding=step-3'},sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),
     // Grammarly injects a stylesheet from the extension into the page: harmless here, but it shows up under Environment.
@@ -1231,10 +1312,10 @@ function makeSample(){
     // The header and the sidebar each fetch /v2/me on mount, so it goes out twice while the first is still in flight.
     mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:139,recv:3},{rt:'fetch',gap:22,resH:{'x-request-id':'req_7Hc2KpX93'},body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/projects?limit=50',200,'application/json',9412,{wait:388,recv:11},{rt:'fetch',enc:'gzip',wire:2210,resH:{'x-request-id':'req_7Hc2LmQ04'}}),
-    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),
-    mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json'}}),
-    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,resH:{'x-request-id':'req_7Hc2M3vYp'}}),
-    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,resH:{'x-request-id':'req_7Hc2M4bLq'}}),
+    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),
+    mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')}}),
+    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp'}}),
+    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,reqH:tp('2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c','5e7a9c1b3d5f7a9c'),resH:{'x-request-id':'req_7Hc2M4bLq'}}),
     mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),
     // The customer's ad blocker stops the analytics call before it leaves the browser.
     mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:'',err:'net::ERR_BLOCKED_BY_CLIENT',reqH:{'x-api-key':'tpa_live_8c41f9e2b7d05a63'}}),
@@ -1246,19 +1327,19 @@ function makeSample(){
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733199',429,'application/json',96,{wait:61,recv:1},{rt:'fetch',conn:155,ssl:349,st:'Too Many Requests',resH:{'retry-after':'30','x-request-id':'req_7Hc2N1wTs'},body:'{"error":{"code":"rate_limited","message":"Too many requests"}}'}),
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733321',429,'application/json',96,{wait:58,recv:1},{rt:'fetch',conn:160,ssl:357,st:'Too Many Requests',gap:120,resH:{'retry-after':'30'}}),
     mk('GET','https://app.acmecloud.io/static/js/chunk-reports.11ab.js',200,'application/javascript',96420,{wait:41,recv:28},{rt:'script',enc:'br',wire:24870,resH:{'cache-control':'public, max-age=31536000, immutable'}}),
-    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/reports/weekly',200,'application/json',3120,{wait:1180,recv:6},{rt:'fetch',enc:'gzip',wire:1020,resH:{'x-request-id':'req_7Hc2P8kRr'}}),
+    mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/reports/weekly',200,'application/json',3120,{wait:1180,recv:6},{rt:'fetch',enc:'gzip',wire:1020,reqH:tp('8c3e5a7b9d1f2a4c6e8b0d2f4a6c8e0b','7a9c1e3b5d7f9a2c'),resH:{'x-request-id':'req_7Hc2P8kRr'}}),
     // The embedded weekly-usage chart calls the analytics vendor with its stale 10-minute token and gets 401.
-    mk('GET','https://embed.chartwell-bi.com/api/v1/dashboards/weekly-usage/data',401,'application/json',118,{wait:84,recv:1},{rt:'fetch',gap:30,dns:18,conn:24,ssl:32,ip:'34.120.81.17',st:'Unauthorized',auth:embTok,resH:{'www-authenticate':'Bearer realm="chartwell", error="invalid_token", error_description="The access token expired"','x-request-id':'cw_8b31f0e2'},body:'{"error":"token_expired","message":"Embed token expired. Mint a new one with POST /api/v1/embed/token."}'}),
+    mk('GET','https://embed.chartwell-bi.com/api/v1/dashboards/weekly-usage/data',401,'application/json',118,{wait:84,recv:1},{rt:'fetch',gap:30,dns:18,conn:24,ssl:32,ip:'34.120.81.17',st:'Unauthorized',auth:embTok,resH:{'www-authenticate':'Bearer realm="chartwell", error="invalid_token", error_description="The access token expired"','x-request-id':'cw_8b31f0e2','cf-ray':'8e4f2b1c9a7d3e21-SEA'},body:'{"error":"token_expired","message":"Embed token expired. Mint a new one with POST /api/v1/embed/token."}'}),
     // Three calls that look green in DevTools but failed: a GraphQL resolver error, an invite rejected with success:false,
     // and an integration status that returns 200 with an error object.
-    mk('POST','https://api.acmecloud.io/graphql',200,'application/json',236,{wait:212,recv:2},{rt:'fetch',gap:30,resH:{'x-request-id':'req_7Hc2Q2nGs'},post:'{"operationName":"OrgUsage","variables":{"org":"org_northwind"},"query":"query OrgUsage($org: ID!) { org(id: $org) { name usage { seats storageGb } } }"}',body:'{"data":{"org":{"name":"Northwind","usage":null}},"errors":[{"message":"Cannot return null for non-nullable field Usage.seats.","path":["org","usage","seats"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}'}),
+    mk('POST','https://api.acmecloud.io/graphql',200,'application/json',236,{wait:212,recv:2},{rt:'fetch',gap:30,reqH:tp('b7d9f1a3c5e7092b4d6f8a0c2e4b6d8f','2b4d6f8a0c1e3b5d'),resH:{'x-request-id':'req_7Hc2Q2nGs'},post:'{"operationName":"OrgUsage","variables":{"org":"org_northwind"},"query":"query OrgUsage($org: ID!) { org(id: $org) { name usage { seats storageGb } } }"}',body:'{"data":{"org":{"name":"Northwind","usage":null}},"errors":[{"message":"Cannot return null for non-nullable field Usage.seats.","path":["org","usage","seats"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}'}),
     mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/invites',200,'application/json',124,{wait:156,recv:1},{rt:'fetch',gap:420,reqH:{'content-type':'application/json'},resH:{'x-request-id':'req_7Hc2Q9wEx'},post:'{"email":"sam@northwind.co","role":"member"}',body:'{"success":false,"code":"seat_limit_reached","message":"Seat limit reached (25 of 25). Upgrade the plan or remove a member."}'}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/integrations/slack',200,'application/json',131,{wait:88,recv:1},{rt:'fetch',gap:40,resH:{'x-request-id':'req_7Hc2R0kTb'},body:'{"connected":true,"error":{"code":"token_revoked","message":"The Slack token was revoked by a workspace admin."}}'}),
     // Saving org settings: the API's preflight doesn't allow PATCH or the custom client header, so the browser blocks the call.
     mk('OPTIONS','https://api.acmecloud.io/v2/orgs/org_northwind/settings',204,'',0,{wait:34,recv:1},{rt:'preflight',st:'No Content',gap:700,reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'PATCH','access-control-request-headers':'authorization,content-type,x-acme-client'},resH:{'access-control-allow-origin':'https://app.acmecloud.io','access-control-allow-methods':'GET, POST, PUT, DELETE','access-control-allow-headers':'authorization, content-type','access-control-max-age':'600',vary:'Origin'}}),
     mk('PATCH','https://api.acmecloud.io/v2/orgs/org_northwind/settings',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:6,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'application/json','x-acme-client':'web/4.12.0'}}),
     // Avatar upload: the uploads host doesn't route OPTIONS at all (405, no CORS headers).
-    mk('OPTIONS','https://uploads.acmecloud.io/v1/avatars',405,'text/plain',18,{wait:27,recv:1},{rt:'preflight',st:'Method Not Allowed',gap:500,dns:20,conn:26,ssl:35,ip:'104.18.24.12',reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'POST','access-control-request-headers':'authorization'},resH:{allow:'POST'},body:'Method Not Allowed'}),
+    mk('OPTIONS','https://uploads.acmecloud.io/v1/avatars',405,'text/plain',18,{wait:27,recv:1},{rt:'preflight',st:'Method Not Allowed',gap:500,dns:20,conn:26,ssl:35,ip:'104.18.24.12',reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'POST','access-control-request-headers':'authorization'},resH:{allow:'POST','cf-ray':'8e4f2b1d0c6a5f17-SEA'},body:'Method Not Allowed'}),
     mk('POST','https://uploads.acmecloud.io/v1/avatars',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:4,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'multipart/form-data; boundary=----acme'}}),
     mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,{wait:210,recv:8},{rt:'script',dns:44,conn:61,ip:'93.184.216.34',sc:['lw_uid=8f3a2c91d4; Domain=legacy-widgets.net; Path=/; Max-Age=31536000; Secure; SameSite=None']}),
     // Customer clicks Reports and gets bounced through SSO and back again: a login redirect loop. The callback sets the session
