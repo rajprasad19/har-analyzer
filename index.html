@@ -48,7 +48,8 @@ label.f{display:block;font:600 11.5px var(--mono);color:var(--muted);text-transf
 .finding{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--info);border-radius:8px;padding:9px 12px}
 .finding.bad{border-left-color:var(--bad)}.finding.warn{border-left-color:var(--warn)}.finding.ok{border-left-color:var(--ok)}
 .finding b{display:block;font-size:13.5px}
-.finding span{color:var(--muted);font-size:13px}
+.finding span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.finding>div{min-width:0}
 .pill{display:inline-block;font:600 11px var(--mono);padding:2px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
 .pill.bad{color:var(--bad);border-color:#5a2526;background:#2a1213}
 .pill.warn{color:var(--warn);border-color:#4d3a12;background:#261d09}
@@ -182,6 +183,10 @@ code.tid:hover,code.tid:focus-visible{background:var(--bg);color:var(--accent);o
 .san .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .san .acts .note{margin:0}
 @media (max-width:600px){.live .hop{flex-wrap:wrap;row-gap:3px}.live .hop .u{flex:1 1 calc(100% - 80px)}.live .hop>.end{margin-left:20px;white-space:normal}}
+#swc td.url{max-width:260px}#swc th{white-space:nowrap}#swc td.sts{line-height:1.9;white-space:nowrap}
+#swc td.cc{font:12px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere;min-width:120px}
+#swc tr.risk td.url{color:var(--warn)}
+@media (max-width:600px){#swc .opt{display:none}#swc th,#swc td{padding:6px 6px}#swc td.url{max-width:120px}#swc td.url small{display:none}#swc td.sts{white-space:normal}#swc td.num{white-space:normal;min-width:52px}}
 </style>
 </head>
 <body>
@@ -224,7 +229,7 @@ code.tid:hover,code.tid:focus-visible{background:var(--bg);color:var(--accent);o
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,srcName='';
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='';
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch{toast('Clipboard blocked by the browser')}}
@@ -254,7 +259,7 @@ function load(text){
     return {i,e,start:st,time:e.time??0,status:Math.max(0,Math.trunc(+e.response?.status||0)),method:e.request.method,url:e.request.url,host:u?.host||'',path:u?(u.pathname+(u.search||'')):e.request.url,type:typeOf(e),size:e.response?._transferSize??e.response?.bodySize??e.response?.content?.size??-1}});
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
-  harDoc=j;sanMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;sanMemo=null;swMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -314,9 +319,15 @@ function analyze(){
   const ch=cacheIssues();
   if(ch.list.length){const c=ch.list[0],n=ch.list.length;
     F.push([ch.list.some(y=>y.fp||(y.full&&y.wire>=51200))?'warn':'info',`${n} static asset${n>1?'s':''} not cached well`,`Worst: ${nm(c)} ${c.why}. ${c.fp?`Its name has a content hash, so it's safe to cache for a year: Cache-Control: ${c.should}.`:`It should send Cache-Control: ${c.should}, or get a content hash in its name and be cached for a year.`}${ch.fullBytes>(c.full?c.wire:0)?` Across all ${n}, ${fmtB(ch.fullBytes)} is downloaded again on every visit.`:''} This is a common reason an app is "slow every time I open it" even on a good connection, and it's a server or CDN setting rather than a code change. What each one sent and should send is listed under Caching.`])}
+  const sw=swInfo();
+  if(sw.flagged.length){const f=sw.flagged,c=f[0],n=f.length,bySW=f.filter(y=>y.how==='sw').length,mix=bySW&&bySW<n;
+    const from=!bySW?'the browser cache':mix?'a service worker or the browser cache':'the service worker',kinds=f.every(y=>y.x.type==='api')?'API':f.every(y=>y.x.type==='doc')?'page':'API and page';
+    const fix=(bySW?'unregister the service worker (DevTools → Application → Service workers → Unregister, or Clear site data)':'')+(mix?' and ':'')+(!bySW||mix?'do a hard reload (Ctrl+Shift+R, or Cmd+Shift+R on a Mac)':' and reload');
+    const cause=[bySW?'how the service worker caches API and page responses':'',bySW<n?'the Cache-Control the server sends on them':''].filter(Boolean).join(' or ');
+    F.push(['warn',`${n} ${kinds} response${n>1?'s':''} came from ${from}, not the network`,`First: ${c.x.method} ${shortU(c.x.url)} was ${swWhy(c)}.${c.age>=60?` Its Date header says the server created it ${fmtDur(c.age)} before this request.`:''} A response that never reached the server can be out of date, which is the usual story behind "it works in incognito" or "I still see the old version after the deploy". Before escalating, have the customer ${fix}, then try again. If that fixes it, the bug is ${cause}, not the customer's account or data.${n>1?` ${n-1} more under Cache & service worker.`:' Details under Cache & service worker.'}`])}
   const mixed=entries.filter(x=>x.url.startsWith('http:'));if(mixed.length)F.push(['warn','Insecure http:// requests',`${mixed.length} request(s) over plain HTTP. Browsers may block these as mixed content.`]);
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv};A.tr=traceRows(A);return A;
+  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -756,7 +767,7 @@ function phases(x){
 }
 function setupIssues(){
   if(setupMemo)return setupMemo;const m=new Map(),tot={queue:0,dns:0,tcp:0,tls:0,send:0,wait:0,recv:0};
-  entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,fresh:0,wsn:0,wsf:0,max:{queue:0,dns:0,tcp:0,tls:0},setup:0,time:0,mux:false};
+  entries.forEach(x=>{if(SWRISK.has(cacheSrc(x)?.how))return;const h=m.get(x.host)||{host:x.host,n:0,fresh:0,wsn:0,wsf:0,max:{queue:0,dns:0,tcp:0,tls:0},setup:0,time:0,mux:false};
     h.n++;m.set(x.host,h);if(!x.status||isExt(x.url))return;const p=phases(x),sk=streamKind(x);if(sk==='ws')h.wsn++;if(sk&&liveInfo().byI.get(x.i)?.ok)p.recv=0;Object.keys(tot).forEach(k=>tot[k]+=p[k]);
     h.setup+=p.setup;h.time+=p.setup+p.send+p.wait+p.recv;SPH.forEach(k=>{if(p[k]>h.max[k])h.max[k]=p[k]});
     if(p.fresh){h.fresh++;if(sk==='ws')h.wsf++;if(/^(h2|h3|http\/[23])/i.test(String(x.e.response?.httpVersion||'')))h.mux=true}
@@ -889,6 +900,49 @@ function cacheHTML(ch){
     return `<tr class="z" data-i="${x.i}" tabindex="0" title="${esc(x.url+' · '+c.why)}"><td class="url"><span>${esc(fn)}</span><small>${esc(x.host+dir)}</small><span class="mpill">${pills}</span></td><td class="sts opt2">${pills}</td><td class="cc"><span class="sent">${c.sent?esc(clip(c.sent,90)):'(none)'}</span><span class="want">→ ${esc(c.should)}</span></td><td class="num opt">${fmtB(c.wire)}</td></tr>`}).join('');
   return `<div class="tablewrap hostwrap"><table id="cache"><thead><tr><th>Asset</th><th class="opt2">Problem</th><th>Cache-Control sent → should send</th><th class="num opt">Size</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note" style="margin:6px 0 14px">Checked ${ch.checked} static asset${ch.checked>1?'s':''} (JS, CSS, fonts, images). Files marked <span class="pill">hashed</span> have a content hash in the name, so a new build gets a new URL and they're safe to cache for a year. Anything else should be cached for at least an hour, ideally a day with an ETag so a stale copy is cheap to check. Click a row to see every header it sent.${ch.list.length>MAX?` Showing ${MAX} of ${ch.list.length}.`:''}</p>`;
+}
+
+// Served from cache or a service worker. Chrome marks memory and disk cache hits with _fromCache, and responses a service
+// worker answered with _fetchedViaServiceWorker (newer versions add _serviceWorkerResponseSource: cache-storage, http-cache,
+// network or fallback-code, plus the Cache Storage name). Safari uses _fetchType, and Firefox leaves a 2xx with a body but
+// nothing on the wire. API and HTML responses that never reached the network are flagged, since what the customer saw can be
+// older than what the server has: the usual story behind "it works in incognito". A 304 (the server confirmed the cached
+// copy) and a service worker that passed the request on to the network are listed but not flagged. No threshold involved.
+const SWP={sw:'SW cache',memory:'memory',disk:'disk',cache:'cache',swnet:'SW → network',reval:'304'},SWORD={sw:0,disk:1,memory:2,cache:3,swnet:4,reval:5},SWRISK=new Set(['sw','memory','disk','cache']);
+function cacheSrc(x){
+  const e=x.e,r=e.response||{},g=k=>r[k]??e[k],s=k=>{const v=g(k);return v==null||typeof v==='object'?'':String(v).trim().toLowerCase()};
+  if(!/^https?:/i.test(String(x.url||''))||!x.status||streamKind(x))return null;
+  const sws=s('_serviceWorkerResponseSource'),fc=s('_fromCache'),ft=s('_fetchType');
+  if(g('_fetchedViaServiceWorker')===true||sws)return sws==='network'||sws==='fallback-code'?{how:'swnet',sub:sws}:{how:'sw',sub:sws,cn:s('_responseCacheStorageCacheName')&&String(g('_responseCacheStorageCacheName')).trim()};
+  if(x.status===304)return {how:'reval'};
+  if(fc==='memory'||ft.includes('memory'))return {how:'memory'};
+  if(fc==='disk'||ft.includes('disk'))return {how:'disk'};
+  if(fc&&fc!=='false'&&fc!=='0')return {how:'cache'};
+  const w=r._transferSize??r.bodySize;
+  if(x.status>=200&&x.status<300&&x.status!==204&&x.method!=='HEAD'&&r.content?.size>0&&w===0)return {how:'cache',guess:true};
+  return null;
+}
+function swPill(c){return c.how==='sw'&&c.sub!=='cache-storage'&&c.sub!=='http-cache'?'SW':SWP[c.how]}
+function swWhy(c){
+  return c.how==='sw'?(c.sub==='cache-storage'?`answered by the service worker from its Cache Storage${c.cn?' ('+clip(c.cn,60)+')':''}`:c.sub==='http-cache'?'answered by the service worker from the browser\'s HTTP cache':`answered by the service worker${c.sub?' ('+clip(c.sub,40)+')':''}, and the HAR doesn't say whether it went to the network`)
+    :c.how==='memory'?'served from the browser\'s memory cache':c.how==='disk'?'served from the browser\'s disk cache'
+    :c.how==='cache'?(c.guess?'served from the browser cache (nothing was downloaded)':'served from the browser cache')
+    :c.how==='swnet'?'passed through the service worker to the network':'checked with the server, which said the cached copy was still current (304)';
+}
+function swInfo(){
+  if(swMemo)return swMemo;const list=[],byI=new Map();
+  entries.forEach(x=>{const s=cacheSrc(x);if(!s)return;
+    const H=x.e.response?.headers,dh=Date.parse(hdr(H,'date')),st=Date.parse(x.e.startedDateTime),age=isNaN(dh)||isNaN(st)?null:Math.round((st-dh)/1000);
+    const c={x,...s,age,cc:hdr(H,'cache-control').trim(),risky:SWRISK.has(s.how)&&(x.type==='api'||x.type==='doc')};list.push(c);byI.set(x.i,c)});
+  list.sort((p,q)=>q.risky-p.risky||SWORD[p.how]-SWORD[q.how]||p.x.start-q.x.start||p.x.i-q.x.i);
+  return swMemo={list,byI,flagged:list.filter(c=>c.risky)};
+}
+function swHTML(sw){
+  const MAX=15,shown=sw.list.slice(0,MAX);
+  const rows=shown.map(c=>{const x=c.x,pc=c.risky?'warn':c.how==='reval'?'ok':c.how==='swnet'?'info':'';
+    return `<tr class="z${c.risky?' risk':''}" data-i="${x.i}" tabindex="0" title="${esc(x.url+' · '+swWhy(c))}"><td class="url"><small>${esc(x.host)}</small> ${esc(x.path.split('?')[0])}</td><td class="sts"><span class="pill ${pc}">${esc(swPill(c))}</span>${c.risky?` <span class="pill">${x.type==='doc'?'HTML':'API'}</span>`:''}</td><td class="cc opt">${c.cc?esc(clip(c.cc,60)):'(none)'}</td><td class="num">${c.age!=null&&c.age>=60?esc(fmtDur(c.age)):'<span style="color:var(--dim)">—</span>'}</td></tr>`}).join('');
+  return `<div class="tablewrap hostwrap"><table id="swc"><thead><tr><th>Request</th><th>Served from</th><th class="opt">Cache-Control</th><th class="num" title="How old the response already was when it was used, from its Date header">Age</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note" style="margin:6px 0 14px">${sw.flagged.length?'Highlighted rows are API or HTML responses that never reached the server, so what the customer saw may be older than what the server has now. ':''}Static files from the memory or disk cache are normal, and a good sign. <span class="pill ok">304</span> means the server confirmed the cached copy was current, and <span class="pill info">SW → network</span> means the service worker passed the request on. Age is how old the response already was when it was used, from its Date header. Click a row to see its headers.${sw.list.length>MAX?` Showing ${MAX} of ${sw.list.length}.`:''}</p>`;
 }
 
 // Environment: what the HAR says about the customer's setup, so the escalation doesn't have to ask them again. Browser and OS
@@ -1064,6 +1118,7 @@ function render(){
   ${a.rp.length?`<h3 class="sec">Repeated requests · ${a.rp.length}</h3>${repHTML(a.rp)}`:''}
   ${a.sz.list.length?`<h3 class="sec">Size &amp; compression · ${a.sz.list.length}</h3>${sizeHTML(a.sz)}`:''}
   ${a.ch.list.length?`<h3 class="sec">Caching · ${a.ch.list.length} of ${a.ch.checked} static asset${a.ch.checked>1?'s':''}</h3>${cacheHTML(a.ch)}`:''}
+  ${a.sw.list.length?`<h3 class="sec">Cache &amp; service worker · ${a.sw.flagged.length?a.sw.flagged.length+' flagged of '+a.sw.list.length:a.sw.list.length+' from cache or SW'}</h3>${swHTML(a.sw)}`:''}
   ${a.su.hosts.length?`<h3 class="sec">Connection setup · ${a.su.flagged.length?a.su.flagged.length+' host'+(a.su.flagged.length>1?'s':'')+' flagged':'network vs server'}</h3>${setupHTML(a.su)}`:''}
   ${a.tr.all.length?`<h3 class="sec">Trace IDs · ${a.tr.withIds.length} of ${a.tr.all.length} failed or slow</h3>${traceHTML(a.tr)}`:''}
   ${(s=>`<h3 class="sec">Share safely · ${s.total?s.total+' sensitive value'+(s.total>1?'s':'')+' found':'nothing to remove'}</h3>${sanHTML(s)}`)(sanitized())}
@@ -1103,7 +1158,7 @@ function drawRows(){
   const rows=terms.length?byChip.filter(x=>matchQ(x,terms)):byChip;
   const c=$('#qcount');c.textContent=rows.length===entries.length?entries.length+' rows':rows.length+' of '+entries.length;c.className='pill'+(rows.length<entries.length?' info':'');
   $('#rows').innerHTML=rows.map(x=>{const err=x.status>=400||x.status===0,sl=a.slowL.includes(x);const pc=err?(x.status>=500||x.status===0?'bad':'warn'):x.status>=300?'info':'ok';
-    return `<tr class="r ${selected===x.i?'sel':''}" data-i="${x.i}"><td><span class="pill ${pc}">${x.status||'ERR'}</span></td><td class="mono">${esc(x.method)}</td><td class="url" title="${esc(x.url)}"><small>${esc(x.host)}</small> ${esc(x.path)}</td><td class="mono">${x.type}</td><td class="num">${fmtB(x.size)}</td><td class="num">${fmtMs(x.time)}</td><td><div class="wf"><i class="${err?'err':sl?'slow':''}" style="left:${x.start/total*100}%;width:${Math.max(.8,x.time/total*100)}%"></i></div></td></tr>`}).join('')||`<tr><td colspan="7" class="empty" style="padding:22px">${terms.length?'No requests match “'+esc(query.trim())+'”'+(filter!=='all'?' in '+esc(filter):'')+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'. Press Esc to clear the search.':'No requests match this filter'+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'.'}</td></tr>`;
+    return `<tr class="r ${selected===x.i?'sel':''}" data-i="${x.i}"><td><span class="pill ${pc}">${x.status||'ERR'}</span></td><td class="mono">${esc(x.method)}</td><td class="url" title="${esc(x.url)}"><small>${esc(x.host)}</small> ${esc(x.path)}</td><td class="mono">${x.type}</td><td class="num">${(c=>c&&SWRISK.has(c.how)?`<span class="pill${c.risky?' warn':''}" title="${esc(swWhy(c))}">${esc(swPill(c))}</span>`:fmtB(x.size))(a.sw.byI.get(x.i))}</td><td class="num">${fmtMs(x.time)}</td><td><div class="wf"><i class="${err?'err':sl?'slow':''}" style="left:${x.start/total*100}%;width:${Math.max(.8,x.time/total*100)}%"></i></div></td></tr>`}).join('')||`<tr><td colspan="7" class="empty" style="padding:22px">${terms.length?'No requests match “'+esc(query.trim())+'”'+(filter!=='all'?' in '+esc(filter):'')+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'. Press Esc to clear the search.':'No requests match this filter'+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'.'}</td></tr>`;
   document.querySelectorAll('tr.r').forEach(r=>r.onclick=()=>{selected=+r.dataset.i;drawRows();detail(entries[selected])});
 }
 
@@ -1113,7 +1168,7 @@ function detail(x){
   const body=e.response?.content?.text;
   $('#detailPanel').style.display='';
   $('#detail').innerHTML=`<div class="grid" style="grid-template-columns:1fr 1fr">
-  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
+  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
   ${body?`<h3 class="sec">Response body</h3><pre class="out">${esc(body.length>3000?body.slice(0,3000)+'\n… (truncated)':body)}</pre>`:''}</div>
@@ -1143,6 +1198,8 @@ function summary(){
   if(a.slowL.length){L.push('','**Slowest requests**');a.slowL.sort((p,q)=>q.time-p.time).slice(0,5).forEach(x=>L.push(`- \`${x.method} ${U(x)}\`: ${fmtMs(x.time)} (server wait ${fmtMs(x.e.timings?.wait)})`))}
   if(a.sz.list.length){L.push('','**Large or uncompressed responses**');a.sz.list.slice(0,5).forEach(z=>L.push(`- \`${U(z.x)}\`: ${fmtB(z.dec)}${z.wire>0&&z.wire!==z.dec?', '+fmtB(z.wire)+' on the wire':''}, ${z.comp?'compressed ('+(z.enc||'yes')+')':z.unc?'no compression, ~'+fmtB(z.save)+' likely saved by gzip/br':'binary'}`));if(a.sz.unc.length)L.push(`- Enabling compression would likely save ~${fmtB(a.sz.save)} in total`)}
   if(a.ch.list.length){L.push('','**Static assets not cached well**');a.ch.list.slice(0,5).forEach(c=>L.push(`- \`${U(c.x)}\`${c.fp?' (hashed)':''}: sent \`${c.cc?'Cache-Control: '+c.cc:c.sent||'no Cache-Control'}\`, should send \`Cache-Control: ${c.should}\``));if(a.ch.list.length>5)L.push(`- …and ${a.ch.list.length-5} more`);if(a.ch.fullBytes)L.push(`- ${fmtB(a.ch.fullBytes)} is downloaded again on every visit`)}
+  if(a.sw.flagged.length){const f=a.sw.flagged;L.push('','**Served from a service worker or the browser cache, not the network**');f.slice(0,8).forEach(c=>L.push(`- \`${c.x.status} ${c.x.method} ${U(c.x)}\` at ${c.x.e.startedDateTime}: ${swWhy(c)}${c.age>=60?', already '+fmtDur(c.age)+' old (Date header)':''}`));if(f.length>8)L.push(`- …and ${f.length-8} more`);
+    L.push(`- Rule it out first: ${f.some(c=>c.how==='sw')?'unregister the service worker (or Clear site data)':'hard reload'} and retry. It may be stale data, not a backend bug`)}
   return L.join('\n');
 }
 
@@ -1296,6 +1353,10 @@ function makeSample(){
   // tracing tool even without the server's x-request-id. The export gateway also returns an AWS X-Ray trace header, and the
   // analytics vendor and the uploads host sit behind Cloudflare, which stamps a cf-ray on every response.
   const tp=(t,sp)=>({traceparent:'00-'+t+'-'+sp+'-01'});
+  // Responses that never touched the network, the way Chrome records them: nothing on the wire, plus _fromCache for the
+  // memory or disk cache, or _fetchedViaServiceWorker and its source for a service worker. They start alongside the request
+  // before them (gap 0), so the rest of the timeline doesn't move.
+  const via=(e,r,fc)=>{Object.assign(e.response,r,{_transferSize:0,bodySize:0});if(fc)e._fromCache=fc;return e};
   const E=[
     mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,reqH:{cookie:'__Host-acme_prefs=theme%3Ddark; acme_session=s%3A7Lw2Qe0.Xv5nB8rT1kPz; acme_onboarding=step-3'},sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),
     // Grammarly injects a stylesheet from the extension into the page: harmless here, but it shows up under Environment.
@@ -1303,15 +1364,23 @@ function makeSample(){
     // The main bundle is 1.8 MB and the app server sends it (and the CSS) without gzip or br. Both are fingerprinted, yet the
     // bundle is sent with no-store and the CSS is only cached for 5 minutes, so returning visitors download them again.
     mk('GET','https://app.acmecloud.io/static/js/main.4f2a91.js',200,'application/javascript',1908520,{wait:38,recv:410},{rt:'script',resH:{'cache-control':'no-store'}}),
+    via(mk('GET','https://app.acmecloud.io/static/js/vendor.7be21c.js',200,'application/javascript',412870,{wait:3,recv:4},{rt:'script',gap:0,ip:'',enc:'br',wire:0,resH:{'cache-control':'public, max-age=31536000, immutable',date:'Mon, 09 Nov 2026 17:42:10 GMT'}}),{},'disk'),
     mk('GET','https://app.acmecloud.io/static/css/app.9c1d.css',200,'text/css',48210,{wait:31,recv:14},{rt:'stylesheet',gap:4,resH:{'cache-control':'public, max-age=300',etag:'"9c1d-bc52"'}}),
     mk('GET','https://fonts.gstatic.com/s/inter/v13/inter-latin.woff2',200,'font/woff2',47220,{wait:22,recv:9},{dns:18,conn:20,ssl:26,rt:'font',resH:{'cache-control':'public, max-age=31536000','last-modified':'Tue, 12 Mar 2024 18:20:00 GMT'}}),
     mk('GET','https://app.acmecloud.io/static/img/logo.svg',200,'image/svg+xml',3120,{wait:24,recv:2},{rt:'image',gap:10,enc:'gzip',wire:1190,resH:{'cache-control':'public, max-age=86400',etag:'"logo-c30"'}}),
+    via(mk('GET','https://app.acmecloud.io/static/img/avatar-default.png',200,'image/png',2210,{wait:0,recv:0},{rt:'image',gap:0,ip:'',resH:{'cache-control':'public, max-age=86400'}}),{},'memory'),
+    mk('GET','https://app.acmecloud.io/static/img/icons.svg',304,'image/svg+xml',0,{wait:41,recv:0},{rt:'image',gap:0,st:'Not Modified',resH:{'cache-control':'no-cache',etag:'"icons-71e"'}}),
     // The customer is on a corporate VPN that resolves DNS through the office, inspects HTTPS and closes idle connections, so the
     // first API call pays a slow lookup and handshake, and every notification poll below opens a brand new connection.
     mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:142,recv:3},{dns:262,conn:156,ssl:341,rt:'fetch',gap:180,resH:{'x-request-id':'req_7Hc2KpX91'},sc:['acme_region=us-west-2; Domain=acmecloud.com; Path=/; Secure; SameSite=Lax'],body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
     // The header and the sidebar each fetch /v2/me on mount, so it goes out twice while the first is still in flight.
     mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:139,recv:3},{rt:'fetch',gap:22,resH:{'x-request-id':'req_7Hc2KpX93'},body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/projects?limit=50',200,'application/json',9412,{wait:388,recv:11},{rt:'fetch',enc:'gzip',wire:2210,resH:{'x-request-id':'req_7Hc2LmQ04'}}),
+    // A service worker left over from the previous release (4.11) still answers feature flags from its Cache Storage, so the
+    // flag that turned Reports v2 on for this org two days ago never reaches the app: it works in incognito, not in their
+    // normal window. The app config is sent with a one-hour private max-age, so the browser reuses its disk copy.
+    via(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/feature-flags',200,'application/json',92,{wait:3,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'no-cache',date:'Mon, 16 Nov 2026 14:29:52 GMT'},body:'{"org":"org_northwind","flags":{"reports_v2":false,"bulk_export":true,"new_billing":false}}'}),{_fetchedViaServiceWorker:true,_serviceWorkerResponseSource:'cache-storage',_responseCacheStorageCacheName:'acme-api-v4.11.2'}),
+    via(mk('GET','https://api.acmecloud.io/v2/config',200,'application/json',66,{wait:2,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'private, max-age=3600',date:'Wed, 18 Nov 2026 16:55:05 GMT'},body:'{"apiVersion":"2026-10-01","maintenance":false,"supportChat":true}'}),{},'disk'),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),
     mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')}}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp'}}),
@@ -1374,7 +1443,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
-$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
