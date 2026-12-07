@@ -187,6 +187,16 @@ code.tid:hover,code.tid:focus-visible{background:var(--bg);color:var(--accent);o
 #swc td.cc{font:12px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere;min-width:120px}
 #swc tr.risk td.url{color:var(--warn)}
 @media (max-width:600px){#swc .opt{display:none}#swc th,#swc td{padding:6px 6px}#swc td.url{max-width:120px}#swc td.url small{display:none}#swc td.sts{white-space:normal}#swc td.num{white-space:normal;min-width:52px}}
+.cmp>b{overflow-wrap:anywhere}
+.cmp.over{border-color:var(--accent);background:#0f1a19}
+.cmp .cnt{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.cmp .tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.cmp .tl>li{min-width:0}
+.cmp .hop .pill{min-width:108px;text-align:center}
+.cmp .d{display:block;color:var(--muted);font-size:12.5px;margin:0 0 0 122px;overflow-wrap:anywhere}
+.cmp .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.cmp .acts .note{margin:0}
+@media (max-width:600px){.cmp .hop{flex-wrap:wrap;row-gap:3px}.cmp .hop .u{flex:1 1 100%}.cmp .hop .pill{min-width:0}.cmp .d{margin-left:6px}.cmp .hop .u small{display:none}}
 </style>
 </head>
 <body>
@@ -230,6 +240,7 @@ code.tid:hover,code.tid:focus-visible{background:var(--bg);color:var(--accent);o
 <script>
 const $=s=>document.querySelector(s);
 let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='';
+let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch{toast('Clipboard blocked by the browser')}}
@@ -259,6 +270,7 @@ function load(text){
     return {i,e,start:st,time:e.time??0,status:Math.max(0,Math.trunc(+e.response?.status||0)),method:e.request.method,url:e.request.url,host:u?.host||'',path:u?(u.pathname+(u.search||'')):e.request.url,type:typeOf(e),size:e.response?._transferSize??e.response?.bodySize??e.response?.content?.size??-1}});
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
+  if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
   harDoc=j;sanMemo=null;swMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
@@ -326,8 +338,9 @@ function analyze(){
     const cause=[bySW?'how the service worker caches API and page responses':'',bySW<n?'the Cache-Control the server sends on them':''].filter(Boolean).join(' or ');
     F.push(['warn',`${n} ${kinds} response${n>1?'s':''} came from ${from}, not the network`,`First: ${c.x.method} ${shortU(c.x.url)} was ${swWhy(c)}.${c.age>=60?` Its Date header says the server created it ${fmtDur(c.age)} before this request.`:''} A response that never reached the server can be out of date, which is the usual story behind "it works in incognito" or "I still see the old version after the deploy". Before escalating, have the customer ${fix}, then try again. If that fixes it, the bug is ${cause}, not the customer's account or data.${n>1?` ${n-1} more under Cache & service worker.`:' Details under Cache & service worker.'}`])}
   const mixed=entries.filter(x=>x.url.startsWith('http:'));if(mixed.length)F.push(['warn','Insecure http:// requests',`${mixed.length} request(s) over plain HTTP. Browsers may block these as mixed content.`]);
+  const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw};A.tr=traceRows(A);return A;
+  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -1107,6 +1120,7 @@ function render(){
   ${envHTML(envInfo())}
   <h3 class="sec">Findings</h3>
   <div class="findings">${a.F.map(([k,t,d])=>`<div class="finding ${k}"><div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('')}</div>
+  ${a.cm?cmpHTML(a.cm):''}
   ${a.cf.length?`<h3 class="sec">CORS preflights · ${a.cf.length} failed of ${a.cors.length}</h3><div class="chains">${a.cf.map(corsHTML).join('')}</div>`:''}
   ${a.hid.length?`<h3 class="sec">Errors inside 2xx responses · ${a.hid.length}</h3><div class="chains">${a.hid.slice(0,10).map(hidHTML).join('')}</div>${a.hid.length>10?`<p class="note" style="margin:-6px 0 14px">Showing the first 10 of ${a.hid.length}. All of them are in the CSV.</p>`:''}`:''}
   ${a.rc.length?`<h3 class="sec">Redirect chains · ${a.rc.length}</h3><div class="chains">${a.rc.map(chainHTML).join('')}</div>`:''}
@@ -1122,6 +1136,7 @@ function render(){
   ${a.su.hosts.length?`<h3 class="sec">Connection setup · ${a.su.flagged.length?a.su.flagged.length+' host'+(a.su.flagged.length>1?'s':'')+' flagged':'network vs server'}</h3>${setupHTML(a.su)}`:''}
   ${a.tr.all.length?`<h3 class="sec">Trace IDs · ${a.tr.withIds.length} of ${a.tr.all.length} failed or slow</h3>${traceHTML(a.tr)}`:''}
   ${(s=>`<h3 class="sec">Share safely · ${s.total?s.total+' sensitive value'+(s.total>1?'s':'')+' found':'nothing to remove'}</h3>${sanHTML(s)}`)(sanitized())}
+  ${a.cm?'':cmpEmptyHTML()}
   <h3 class="sec">Hosts · ${hs.length}</h3>
   <div class="tablewrap hostwrap"><table id="hosts"><thead><tr><th>Host</th><th class="num">Requests</th><th class="num">Errors</th><th class="num">Error rate</th><th class="num opt">Total time</th></tr></thead><tbody>${hs.map(h=>{const pc=h.err?(h.rate>=.5?'bad':'warn'):'ok';
     return `<tr class="h ${hostF===h.host?'sel':''}" data-h="${esc(h.host)}" tabindex="0" title="${hostF===h.host?'Click to show all hosts':'Click to filter requests to this host'}"><td class="host">${hostName(h.host)}</td><td class="num">${h.n}</td><td class="num">${h.err?`<span class="pill ${pc}">${h.err}</span>`:'<span style="color:var(--dim)">0</span>'}</td><td class="num">${Math.round(h.rate*100)}%</td><td class="num opt">${fmtMs(h.time)}</td></tr>`}).join('')}</tbody></table></div>
@@ -1140,6 +1155,7 @@ function render(){
   document.querySelectorAll('tr.rp').forEach(r=>{r.onclick=()=>pickR(r.dataset.k);r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickR(r.dataset.k)}}});
   const rcl=$('#repClear');if(rcl)rcl.onclick=()=>{repF=null;render()};
   const sd=$('#sanDl');if(sd)sd.onclick=downloadSanitized;
+  cmpBind();
   const tc=$('#tidCopy');if(tc)tc.onclick=()=>copyText(traceText(a.tr,$('#redact').value==='1'),`Copied ${a.tr.withIds.reduce((n,r)=>n+r.ids.length,0)} IDs from ${a.tr.withIds.length} request${a.tr.withIds.length>1?'s':''}`);
   document.querySelectorAll('code.tid').forEach(c=>{c.onclick=()=>copyText(c.dataset.v,'Copied '+c.dataset.v);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click()}}});
   const hop=k=>{selected=k;drawRows();detail(entries[k])};
@@ -1179,6 +1195,11 @@ function detail(x){
 function summary(){
   const a=analyze(),red=$('#redact').value==='1',U=x=>red?x.host+x.path.split('?')[0]:x.url;
   const L=['**HAR summary**',`- ${entries.length} requests, ${a.fail.length} failed, ${a.slowL.length} slow (≥ ${$('#slow').value} ms)`,'','**Environment**',...envLines(red),'','**Findings**',...a.F.map(f=>`- ${f[1]}: ${f[2]}`)];
+  if(a.cm){const c=a.cm,ds=c.items.filter(d=>d.kind!=='both');L.push('',`**Compared with a working HAR** (${base.name}, ${base.list.length} requests there, ${entries.length} here)`);
+    if(!ds.length)L.push('- No differences in which endpoints were called, their status, timing, size or call count');
+    ds.slice(0,12).forEach(d=>{const ex=d.x||d.g.xs[0];L.push(`- ${CMPK[d.kind][0]}: \`${d.g.method} ${red?ex.host+String(ex.path).split('?')[0]:ex.url}\`: ${d.text}`)});
+    if(ds.length>12)L.push(`- …and ${ds.length-12} more`);
+    const bo=c.items.filter(d=>d.kind==='both');if(bo.length)L.push(`- Failing in both, so probably not the cause: ${bo.slice(0,5).map(d=>'`'+d.g.method+' '+(d.x||d.g.xs[0]).host+String((d.x||d.g.xs[0]).path).split('?')[0]+'`').join(', ')}${bo.length>5?' …':''}`)}
   if(a.fail.length){L.push('','**Failed requests**');a.fail.slice(0,10).forEach(x=>L.push(`- \`${x.status||'ERR'} ${x.method} ${U(x)}\` at ${x.e.startedDateTime}${hdr(x.e.response?.headers,'x-request-id')?' (request id '+hdr(x.e.response.headers,'x-request-id')+')':''}`))}
   if(a.tr.all.length){L.push('','**Trace and request IDs**');
     if(!a.tr.withIds.length)L.push(`- None of the ${a.tr.all.length} failed or slow requests carried a request or trace ID. Use the timestamps.`);
@@ -1334,6 +1355,152 @@ function downloadSanitized(){
 }
 
 
+// Compare with a working HAR: a second capture (a teammate's session that works, or the same customer before it broke).
+// Requests are grouped on each side by method, host and path, with the query string dropped and anything that looks like an
+// ID (numbers, UUIDs, long hex, prefixed IDs like usr_4182) or a file hash (main.4f2a91.js) replaced, so two sessions line up.
+// Groups that don't match on host are matched again by method and path alone (a different tenant subdomain or environment).
+// For each matched endpoint: failures on one side only, a different kind of status (ok / redirect / 4xx / 5xx / no response /
+// 101), median time at least 2× and 500 ms slower, median response size at least 2× and 1 KB apart, and 2×+ the calls (3 or
+// more). Endpoints only one side called are listed too. Browser extension, data: and blob: URLs are left out. Doesn't depend
+// on any threshold, so it runs once per pair of HARs.
+const CMPK={fail:['fails here','bad'],newfail:['new failure','bad'],status:['status changed','warn'],missing:['missing here','warn'],calls:['more calls','warn'],slower:['slower','warn'],smaller:['smaller','warn'],larger:['larger','warn'],only:['only here','info'],fixed:['works here','ok'],fewer:['fewer calls','info'],both:['fails in both','']};
+const CMPO=['fail','newfail','status','missing','calls','slower','smaller','larger','only','fixed','fewer','both'];
+const CMP_ID=/^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?=[a-f]*\d)[0-9a-f]{12,}|[a-z]{2,8}_(?=[a-z]*\d)[a-z0-9]{2,}|(?=[a-z_]*\d)(?=[\d_]*[a-z])[a-z0-9_]{16,})$/i;
+function cmpPath(p){return String(p||'/').split(/[?#]/)[0].split('/').map(s=>{let d=s;try{d=decodeURIComponent(s)}catch{}return CMP_ID.test(d)?':id':d.replace(/([.-])(?=[a-f]*\d)[0-9a-f]{6,}(?=\.[a-z0-9]+$)/i,'$1*')}).join('/')||'/'}
+function cmpStream(x){const e=x.e||{},rt=String(e._resourceType||'').toLowerCase();return /^wss?:/i.test(String(x.url||''))||rt==='websocket'||rt==='eventsource'||/event-stream/i.test(String(e.response?.content?.mimeType||''))}
+function cmpMed(a){if(!a.length)return null;const s=a.slice().sort((p,q)=>p-q),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}
+function cmpCls(s){return s===0?'err':s===101?'101':s===304||(s>=200&&s<300)?'ok':s>=300&&s<400?'redir':s>=500?'5xx':s>=400?'4xx':'other'}
+function cmpStats(xs){
+  const cnt=new Map();xs.forEach(x=>cnt.set(x.status,(cnt.get(x.status)||0)+1));
+  const ok=xs.filter(x=>x.status>0&&x.status!==101&&!cmpStream(x)),dec=x=>{const c=x.e?.response?.content?.size;return typeof c==='number'&&isFinite(c)&&c>=0?c:-1};
+  return {n:xs.length,cnt,fails:xs.filter(x=>x.status>=400||x.status===0).length,dom:[...cnt].sort((p,q)=>q[1]-p[1]||p[0]-q[0])[0][0],
+    tm:cmpMed(ok.map(x=>Math.max(0,+x.time||0))),sz:cmpMed(ok.filter(x=>cmpCls(x.status)==='ok'&&x.status!==304).map(dec).filter(v=>v>=0))};
+}
+function cmpSt(s){return [...s.cnt].sort((p,q)=>q[1]-p[1]||p[0]-q[0]).map(([k,n])=>(k||'ERR')+(n>1?' ×'+n:'')).join(', ')}
+function cmpRows(list){
+  const out=[];list.forEach((e,i)=>{if(!e||typeof e!=='object'||!e.request||typeof e.request.url!=='string')return;
+    let u=null;try{u=new URL(e.request.url)}catch{}let type='other';try{type=typeOf(e)}catch{}
+    out.push({i,e,start:i,method:String(e.request.method||'GET'),url:e.request.url,host:u?.host||'',path:u?u.pathname+(u.search||''):e.request.url,status:Math.max(0,Math.trunc(+e.response?.status||0)),time:+e.time||0,type})});
+  return out;
+}
+function cmpInfo(){
+  if(!base||!entries.length)return null;if(cmpMemo)return cmpMemo;
+  const grp=xs=>{const m=new Map();xs.forEach(x=>{if(isExt(x.url)||/^(data|blob|about):/i.test(String(x.url||'')))return;
+    const method=String(x.method||'').toUpperCase(),host=String(x.host||'').toLowerCase(),np=cmpPath(x.host?x.path:String(x.url||'')),k=method+' '+host+np;
+    let g=m.get(k);if(!g)m.set(k,g={k,method,host,np,xs:[]});g.xs.push(x)});return [...m.values()]};
+  const H=grp(entries),T=grp(base.list),tBy=new Map(T.map(g=>[g.k,g])),used=new Set(),pairs=[],left=[];
+  H.forEach(h=>{const t=tBy.get(h.k);if(t){pairs.push([h,t]);used.add(t)}else left.push(h)});
+  const loose=new Map();T.forEach(t=>{if(used.has(t))return;const k=t.method+' '+t.np;loose.has(k)?loose.get(k).push(t):loose.set(k,[t])});
+  const onlyH=[];left.forEach(h=>{const c=loose.get(h.method+' '+h.np)||[],t=c.find(y=>!used.has(y)&&(h.np!=='/'||siteOf(bareHost(y.host))===siteOf(bareHost(h.host))));if(t){pairs.push([h,t]);used.add(t)}else onlyH.push(h)});
+  const firstBad=xs=>xs.find(x=>x.status>=400||x.status===0)||xs[0],items=[];
+  pairs.forEach(([h,t])=>{const a=cmpStats(h.xs),b=cmpStats(t.xs),r=[],sa=cmpSt(a),sb=cmpSt(b);
+    if(a.fails&&!b.fails)r.push(['fail',`${sb} there → ${sa} here`]);
+    else if(!a.fails&&b.fails)r.push(['fixed',`${sb} there → ${sa} here`]);
+    else if(a.fails&&b.fails)r.push(['both',`failed in both (${sb} there, ${sa} here), so it's probably not what changed`]);
+    else if(cmpCls(a.dom)!==cmpCls(b.dom))r.push(['status',`${sb} there → ${sa} here`]);
+    if(a.n>=3&&a.n>=2*b.n)r.push(['calls',`called ${a.n}× here, ${b.n}× there`]);else if(b.n>=3&&b.n>=2*a.n)r.push(['fewer',`called ${a.n}× here, ${b.n}× there`]);
+    if(a.tm!=null&&b.tm!=null&&a.tm>=2*b.tm&&a.tm-b.tm>=500)r.push(['slower',`${fmtMs(a.tm)} here vs ${fmtMs(b.tm)} there${a.n>1||b.n>1?' (median)':''}`]);
+    if(a.sz!=null&&b.sz!=null&&Math.abs(a.sz-b.sz)>=1024&&(a.sz>=2*b.sz||b.sz>=2*a.sz))r.push([a.sz<b.sz?'smaller':'larger',`${fmtB(a.sz)} here vs ${fmtB(b.sz)} there`]);
+    if(!r.length)return;
+    const kind=CMPO.find(k=>r.some(y=>y[0]===k));items.push({kind,sev:CMPK[kind][1],g:h,x:firstBad(h.xs),text:r.map(y=>y[1]).join(' · ')})});
+  onlyH.forEach(h=>{const a=cmpStats(h.xs),kind=a.fails?'newfail':'only';items.push({kind,sev:CMPK[kind][1],g:h,x:firstBad(h.xs),text:`${cmpSt(a)} here, never called in the working HAR`})});
+  const onlyT=T.filter(t=>!used.has(t));
+  onlyT.forEach(t=>{const b=cmpStats(t.xs),ty=t.xs[0].type,key=ty==='api'||ty==='doc'||cmpStream(t.xs[0]);items.push({kind:'missing',sev:key?'warn':'info',key,g:t,x:null,text:`${cmpSt(b)} in the working HAR, never called here`})});
+  const at=d=>d.x?d.x.start:d.g.xs[0].start;
+  items.sort((p,q)=>CMPO.indexOf(p.kind)-CMPO.indexOf(q.kind)||(p.kind==='missing'?(!!q.key-!!p.key):0)||at(p)-at(q));
+  return cmpMemo={items,matched:pairs.length,onlyH:onlyH.length,onlyT:onlyT.length};
+}
+function cmpName(d){const ex=d.x||d.g.xs[0];return d.g.method+' '+shortU(ex.url)}
+function cmpFinding(c){
+  const k=x=>c.items.filter(d=>d.kind===x),ds=c.items.filter(d=>d.kind!=='both'),fl=k('fail'),nf=k('newfail'),ms=k('missing'),st=k('status'),bo=k('both'),pl=(n,a,b)=>n>1?b:a;
+  if(!ds.length)return ['ok','No differences from the working HAR',`Every endpoint the working session called was called here too, with the same kind of status and similar timing, size and call count.${bo.length?` ${bo.length} endpoint${pl(bo.length,' fails',"s fail")} in both captures, so ${pl(bo.length,"it's",'they\'re')} probably not the cause.`:''} The difference is likely in the response contents, the account's data or permissions, or the browser itself rather than in which calls were made.`];
+  const parts=[];
+  if(fl.length)parts.push(`First: ${cmpName(fl[0])}: ${fl[0].text}.`);
+  if(nf.length)parts.push(`${nf.length} call${pl(nf.length,' that only happens here',"s that only happen here")} failed${fl.length?'':` (first: ${cmpName(nf[0])}: ${nf[0].text.replace(/, never called.*$/,'')})`}.`);
+  if(ms.length)parts.push(`${ms.length>1?ms.length+' endpoints':'One endpoint'} the working session called never went out here (${ms.length>1?'first: ':''}${cmpName(ms.find(d=>d.key)||ms[0])}), so the code path that calls ${pl(ms.length,'it','them')} didn't run.`);
+  if(st.length)parts.push(`${st.length} changed status (${cmpName(st[0])}: ${st[0].text.split(' · ')[0]}).`);
+  const more=[['calls','called far more often'],['slower','much slower'],['smaller','with much smaller responses'],['larger','with much larger responses']].map(([x,l])=>[k(x).length,l]).filter(([n])=>n);
+  if(more.length)parts.push(more.map(([n,l])=>`${n} ${l}`).join(', ').replace(/^./,m=>m.toUpperCase())+'.');
+  if(bo.length)parts.push(`${bo.length} ${pl(bo.length,'fails','fail')} in both captures, so ${pl(bo.length,"it's","they're")} probably not the cause.`);
+  parts.push(`Two sessions of the same app should make the same calls, so these differences are where to look first. Full list under Compared with working HAR.`);
+  return [fl.length||nf.length?'bad':ds.some(d=>d.sev==='warn')?'warn':'info',fl.length?`${fl.length} call${pl(fl.length,' fails',"s fail")} here but not in the working HAR`:`${ds.length} difference${pl(ds.length,'','s')} from the working HAR`,parts.join(' ')];
+}
+function cmpHTML(c){
+  const ds=c.items.filter(d=>d.kind!=='both'),MAX=15,shown=cmpAll?c.items:c.items.slice(0,MAX);
+  const cnt=CMPO.map(k=>[k,c.items.filter(d=>d.kind===k)]).filter(([,l])=>l.length);
+  const sev=ds.some(d=>d.sev==='bad')?'bad':ds.some(d=>d.sev==='warn')?'':ds.length?'info':'ok';
+  const li=d=>{const ex=d.x||d.g.xs[0];return `<li><div class="hop${d.x?'':' ghost'}"${d.x?` data-i="${d.x.i}" tabindex="0"`:''} title="${esc(ex.url)}"><span class="pill ${d.sev}">${esc(CMPK[d.kind][0])}</span><span class="u">${esc(d.g.method)} <small>${esc(ex.host)}</small> ${esc(String(ex.path).split('?')[0])}</span></div><span class="d">${esc(d.text)}</span></li>`};
+  return `<h3 class="sec" id="cmpSec">Compared with working HAR · ${ds.length?ds.length+' difference'+(ds.length>1?'s':''):'no differences'}</h3><div class="chains"><div class="chain ${sev} cmp" id="cmpBox"><b>${esc(base.name)}${base.sample?' <span class="pill">sample</span>':''}</b><span class="why">${base.sample?'A made-up capture from a teammate on the same app whose session works: an admin, off the VPN, with no leftover service worker. ':''}Matched ${c.matched} endpoint${c.matched===1?'':'s'} by method and path, ignoring query strings, IDs and file hashes: ${entries.length} request${entries.length===1?'':'s'} here, ${base.list.length} there. “Here” is the HAR loaded above, “there” is the working one. Click a request to open it from this HAR.</span>
+    ${cnt.length?`<div class="cnt">${cnt.map(([k,l])=>`<span class="pill ${k==='missing'?(l.some(d=>d.key)?'warn':'info'):CMPK[k][1]}">${l.length} ${esc(CMPK[k][0])}${k==='newfail'&&l.length>1?'s':''}</span>`).join('')}</div>`:''}
+    ${c.items.length?`<ul class="tl">${shown.map(li).join('')}</ul>`:''}
+    <div class="acts">${c.items.length>MAX?`<button id="cmpAll">${cmpAll?'Show fewer':'Show all '+c.items.length}</button>`:''}<button id="cmpPick">Load a different one</button><button class="ghost" id="cmpRm">Remove</button><span class="note">Or drop another HAR on this card.</span></div><input type="file" id="cmpFile" accept=".har,.json,application/json" hidden></div></div>`;
+}
+function cmpEmptyHTML(){
+  return `<h3 class="sec" id="cmpSec">Compare with a working HAR</h3><div class="chains"><div class="chain info cmp" id="cmpBox"><b>Works for a teammate but not for the customer?</b><span class="why">Load a HAR from a session where it works: a teammate's, or the same customer's from before it broke. Requests are matched by method and path, and you get the calls that fail only here, the endpoints only one side called, and big changes in status, timing, response size or call count.</span>
+    <div class="acts"><button class="primary" id="cmpPick">Load working HAR</button>${srcName==='acmecloud-sample.har'?'<button id="cmpSample">Use the sample working HAR</button>':''}<span class="note">Or drop it on this card. It stays in your browser too.</span></div><input type="file" id="cmpFile" accept=".har,.json,application/json" hidden></div></div>`;
+}
+function setBase(text,name,sample){
+  let j;try{j=JSON.parse(text)}catch{return toast('That file isn\'t valid JSON, so it can\'t be compared')}
+  const list=j?.log?.entries;if(!Array.isArray(list))return toast('Couldn\'t find log.entries in that file. Is it a HAR export?');
+  const L=cmpRows(list);if(!L.length)return toast('That HAR has no requests to compare');
+  base={name:String(name||'working.har'),list:L,sample:!!sample};cmpMemo=null;cmpAll=false;render();
+  if(!sample){const s=$('#cmpSec');if(s)s.scrollIntoView({behavior:'smooth',block:'start'});const n=cmpInfo().items.filter(d=>d.kind!=='both').length;toast(n?`Found ${n} difference${n>1?'s':''} from the working HAR`:'No differences from the working HAR')}
+}
+function cmpBind(){
+  const fi=$('#cmpFile'),box=$('#cmpBox');if(!fi||!box)return;
+  const read=fl=>fl&&fl.text().then(t=>setBase(t,fl.name)).catch(()=>toast('Couldn\'t read that file'));
+  $('#cmpPick').onclick=()=>fi.click();fi.onchange=()=>read(fi.files[0]);
+  ['dragenter','dragover'].forEach(ev=>box.addEventListener(ev,e=>{e.preventDefault();box.classList.add('over')}));
+  ['dragleave','drop'].forEach(ev=>box.addEventListener(ev,e=>{e.preventDefault();box.classList.remove('over')}));
+  box.addEventListener('drop',e=>read(e.dataTransfer?.files?.[0]));
+  const cs=$('#cmpSample');if(cs)cs.onclick=()=>{setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Comparing with a sample HAR where everything works');const s=$('#cmpSec');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})};
+  const rm=$('#cmpRm');if(rm)rm.onclick=()=>{base=null;cmpMemo=null;cmpAll=false;render();toast('Removed the working HAR')};
+  const all=$('#cmpAll');if(all)all.onclick=()=>{cmpAll=!cmpAll;render()};
+}
+// The same app, captured 25 minutes earlier by a teammate whose session works: an admin, off the VPN, no leftover service
+// worker, no ad blocker. Their Reports v2 flag comes back true, so the app also calls the v2 summary endpoint.
+function makeWorkingSample(){
+  const t0=Date.parse('2026-11-18T17:17:04.000Z');let off=0;
+  const mk=(method,url,status,mime,size,time,o={})=>{off+=o.gap??60;const w=Math.max(0,time-4);
+    return {startedDateTime:new Date(t0+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:[{name:'user-agent',value:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36'}],queryString:[],cookies:[],headersSize:-1,bodySize:0},
+      response:{status,statusText:'',httpVersion:'h2',headers:mime?[{name:'content-type',value:mime}]:[],cookies:[],content:{size,mimeType:mime},redirectURL:'',headersSize:-1,bodySize:size,_transferSize:size},
+      cache:{},timings:{blocked:2,dns:-1,connect:-1,ssl:-1,send:1,wait:w,receive:time-3-w},serverIPAddress:o.ip||'104.18.22.61',_resourceType:o.rt||'fetch'}};
+  const A='https://app.acmecloud.io',P='https://api.acmecloud.io/v2',O=P+'/orgs/org_northwind',J='application/json';
+  const E=[
+    mk('GET',A+'/dashboard',200,'text/html',18432,214,{rt:'document',gap:0}),
+    mk('GET',A+'/static/js/main.4f2a91.js',200,'application/javascript',1908520,396,{rt:'script'}),
+    mk('GET',A+'/static/js/vendor.7be21c.js',200,'application/javascript',412870,121,{rt:'script',gap:0}),
+    mk('GET',A+'/static/css/app.9c1d.css',200,'text/css',48210,44,{rt:'stylesheet',gap:4}),
+    mk('GET','https://fonts.gstatic.com/s/inter/v13/inter-latin.woff2',200,'font/woff2',47220,33,{rt:'font'}),
+    mk('GET',A+'/static/img/logo.svg',200,'image/svg+xml',3120,27,{rt:'image'}),
+    mk('GET',A+'/static/img/avatar-default.png',200,'image/png',2210,25,{rt:'image',gap:0}),
+    mk('GET',A+'/static/img/icons.svg',200,'image/svg+xml',18240,38,{rt:'image',gap:0}),
+    mk('GET',P+'/me',200,J,846,151,{gap:120}),
+    mk('GET',O+'/projects?limit=50',200,J,9412,362),
+    mk('GET',O+'/feature-flags',200,J,91,72),
+    mk('GET',P+'/config',200,J,66,58,{gap:0}),
+    mk('GET',O+'/billing/invoices',200,J,5120,112),
+    mk('POST',O+'/exports',202,J,184,640),
+    mk('GET',O+'/members?page=1',200,J,22140,334,{gap:60}),
+    mk('GET',O+'/members?page=2',200,J,21880,311,{gap:20}),
+    mk('GET',A+'/static/img/empty-state.png',404,'text/html',148,41,{rt:'image'}),
+    mk('POST','https://events.thirdparty-analytics.com/v1/track',204,'',0,46,{ip:'151.101.1.140'}),
+    mk('GET',P+'/notifications/unread?_=1795022224180',200,J,58,64,{gap:30}),
+    mk('GET',A+'/static/js/chunk-reports.11ab.js',200,'application/javascript',96420,69,{rt:'script'}),
+    mk('GET',O+'/reports/weekly',200,J,3120,1131),
+    mk('GET',O+'/reports/v2/summary',200,J,6840,238,{gap:20}),
+    mk('GET','https://embed.chartwell-bi.com/api/v1/dashboards/weekly-usage/data',200,J,14200,162,{ip:'34.120.81.17'}),
+    mk('POST','https://api.acmecloud.io/graphql',200,J,1840,196,{gap:30}),
+    mk('GET',O+'/integrations/slack',200,J,131,84,{gap:40}),
+    mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,236,{rt:'script',ip:'93.184.216.34'}),
+    mk('GET',A+'/reports/weekly',200,'text/html',15360,188,{rt:'document',gap:900}),
+    mk('GET',P+'/notifications/unread?_=1795022254203',200,J,58,61,{gap:30000}),
+    mk('GET','wss://realtime.acmecloud.io/v1/live?org=org_northwind&v=4',101,'',0,58,{rt:'websocket',gap:1200,ip:'104.18.25.40'}),
+    mk('GET',O+'/sync/events',200,'text/event-stream',212,8190,{rt:'eventsource',gap:300}),
+    mk('GET','wss://chat.helpbubble.io/v1/socket?site=acmecloud',101,'',0,64,{rt:'websocket',gap:900,ip:'185.199.110.12'})];
+  return JSON.stringify({log:{version:'1.2',creator:{name:'WebInspector',version:'537.36'},pages:[{startedDateTime:new Date(t0).toISOString(),id:'page_1',title:A+'/dashboard',pageTimings:{onContentLoad:1180,onLoad:2140}}],entries:E}},null,2);
+}
+
 function makeSample(){
   const base=Date.parse('2026-11-18T17:42:10.000Z');let off=0;
   const H=(o)=>Object.entries(o).map(([name,value])=>({name,value}));
@@ -1442,8 +1609,8 @@ function makeSample(){
   return JSON.stringify({log:{version:'1.2',creator:{name:'WebInspector',version:'537.36'},pages:[{startedDateTime:new Date(base).toISOString(),id:'page_1',title:'https://app.acmecloud.io/dashboard',pageTimings:{onContentLoad:1240,onLoad:2310}}],entries:E}},null,2);
 }
 
-$('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);toast('Loaded a sample HAR from a fake SaaS dashboard')};
-$('#clear').onclick=()=>{entries=[];hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
+$('#clear').onclick=()=>{entries=[];base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
