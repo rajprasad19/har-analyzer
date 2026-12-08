@@ -196,6 +196,17 @@ code.tid:hover,code.tid:focus-visible{background:var(--bg);color:var(--accent);o
 .cmp .d{display:block;color:var(--muted);font-size:12.5px;margin:0 0 0 122px;overflow-wrap:anywhere}
 .cmp .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .cmp .acts .note{margin:0}
+td.st{white-space:nowrap}
+button.cb{padding:1px 6px;margin-left:6px;font:600 10.5px var(--mono);border-radius:6px;color:var(--muted);vertical-align:1px}
+button.cb:hover,button.cb:focus-visible{color:var(--accent);border-color:var(--accent);outline:none}
+#detail .grid>div{min-width:0}
+@media (max-width:900px){#detail .grid{grid-template-columns:minmax(0,1fr)!important}}
+.curl h3.sec:first-child{margin-top:18px}
+.curl pre.out{max-height:260px;font-size:12px;white-space:pre;word-break:normal;overflow:auto}
+.curl .acts{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.curl label.keep{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;cursor:pointer}
+.curl label.keep input{accent-color:var(--accent);margin:0}
+.curl .note code{font-size:12px;color:var(--text)}
 @media (max-width:600px){.cmp .hop{flex-wrap:wrap;row-gap:3px}.cmp .hop .u{flex:1 1 100%}.cmp .hop .pill{min-width:0}.cmp .d{margin-left:6px}.cmp .hop .u small{display:none}}
 </style>
 </head>
@@ -1174,8 +1185,9 @@ function drawRows(){
   const rows=terms.length?byChip.filter(x=>matchQ(x,terms)):byChip;
   const c=$('#qcount');c.textContent=rows.length===entries.length?entries.length+' rows':rows.length+' of '+entries.length;c.className='pill'+(rows.length<entries.length?' info':'');
   $('#rows').innerHTML=rows.map(x=>{const err=x.status>=400||x.status===0,sl=a.slowL.includes(x);const pc=err?(x.status>=500||x.status===0?'bad':'warn'):x.status>=300?'info':'ok';
-    return `<tr class="r ${selected===x.i?'sel':''}" data-i="${x.i}"><td><span class="pill ${pc}">${x.status||'ERR'}</span></td><td class="mono">${esc(x.method)}</td><td class="url" title="${esc(x.url)}"><small>${esc(x.host)}</small> ${esc(x.path)}</td><td class="mono">${x.type}</td><td class="num">${(c=>c&&SWRISK.has(c.how)?`<span class="pill${c.risky?' warn':''}" title="${esc(swWhy(c))}">${esc(swPill(c))}</span>`:fmtB(x.size))(a.sw.byI.get(x.i))}</td><td class="num">${fmtMs(x.time)}</td><td><div class="wf"><i class="${err?'err':sl?'slow':''}" style="left:${x.start/total*100}%;width:${Math.max(.8,x.time/total*100)}%"></i></div></td></tr>`}).join('')||`<tr><td colspan="7" class="empty" style="padding:22px">${terms.length?'No requests match “'+esc(query.trim())+'”'+(filter!=='all'?' in '+esc(filter):'')+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'. Press Esc to clear the search.':'No requests match this filter'+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'.'}</td></tr>`;
+    return `<tr class="r ${selected===x.i?'sel':''}" data-i="${x.i}"><td class="st"><span class="pill ${pc}">${x.status||'ERR'}</span>${err&&curlOK(x)?`<button class="cb" data-c="${x.i}" title="Copy this failed request as a cURL command (secrets become $TOKEN-style placeholders)">cURL</button>`:''}</td><td class="mono">${esc(x.method)}</td><td class="url" title="${esc(x.url)}"><small>${esc(x.host)}</small> ${esc(x.path)}</td><td class="mono">${x.type}</td><td class="num">${(c=>c&&SWRISK.has(c.how)?`<span class="pill${c.risky?' warn':''}" title="${esc(swWhy(c))}">${esc(swPill(c))}</span>`:fmtB(x.size))(a.sw.byI.get(x.i))}</td><td class="num">${fmtMs(x.time)}</td><td><div class="wf"><i class="${err?'err':sl?'slow':''}" style="left:${x.start/total*100}%;width:${Math.max(.8,x.time/total*100)}%"></i></div></td></tr>`}).join('')||`<tr><td colspan="7" class="empty" style="padding:22px">${terms.length?'No requests match “'+esc(query.trim())+'”'+(filter!=='all'?' in '+esc(filter):'')+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'. Press Esc to clear the search.':'No requests match this filter'+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'.'}</td></tr>`;
   document.querySelectorAll('tr.r').forEach(r=>r.onclick=()=>{selected=+r.dataset.i;drawRows();detail(entries[selected])});
+  document.querySelectorAll('button.cb').forEach(b=>b.onclick=ev=>{ev.stopPropagation();copyCurl(entries[+b.dataset.c])});
 }
 
 function detail(x){
@@ -1187,10 +1199,73 @@ function detail(x){
   <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
+  ${curlHTML(x)}
   ${body?`<h3 class="sec">Response body</h3><pre class="out">${esc(body.length>3000?body.slice(0,3000)+'\n… (truncated)':body)}</pre>`:''}</div>
   <div><h3 class="sec">Request headers</h3>${H(e.request.headers,1)}<h3 class="sec">Response headers</h3>${H(e.response?.headers)}</div></div>`;
+  curlBind(x);
   $('#detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
+
+// Copy as cURL: rebuilds a request as a bash command engineering can replay against staging or with -v, instead of
+// asking the customer to reproduce it again. By default the Cookie, Authorization and API-key/token header values, token-like
+// URL parameters and URL passwords become shell variables ($TOKEN, $COOKIE, $X_API_KEY…), and secret fields, JWTs and
+// emails in the body or other headers become REDACTED (same rules as the sanitized HAR), so it's safe to paste into a
+// ticket. "Keep real values" copies the request exactly as captured. HTTP/2 pseudo-headers and Content-Length are dropped
+// (curl sets them), and Accept-Encoding becomes --compressed so the response comes back readable.
+let curlKeep=false;
+function curlOK(x){return /^(https?|wss?):\/\//i.test(String(x.url||''))}
+function curlVar(s,used){let v=String(s||'').toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'SECRET';if(/^\d/.test(v))v='V_'+v;used.add(v);return v}
+function curlQ(parts){
+  if(!parts.some(p=>p.v))return "'"+parts.map(p=>p.t).join('').replace(/'/g,"'\\''")+"'";
+  return '"'+parts.map(p=>p.v?'${'+p.v+'}':p.t.replace(/[\\"$`]/g,'\\$&')).join('')+'"';
+}
+function curlOf(x,keep){
+  const rq=x.e.request||{},used=new Set(),notes=[];let red=0;const T=()=>{red++};
+  let url=String(x.url||'').replace(/#.*$/,''),uparts=[{t:url}];
+  if(!keep){uparts=[];let last=0;
+    const re=/(\/\/[^\/\s@:?#]+:)([^\/\s@?#]+)(@)|([?&])([^=&]+)=([^&]*)/g;let m;
+    while((m=re.exec(url))){
+      if(m[2]!==undefined){uparts.push({t:url.slice(last,m.index)+m[1]},{v:curlVar('url_password',used)},{t:m[3]});last=m.index+m[0].length;continue}
+      if(!m[6]||!sensQ(m[5]))continue;
+      let d=m[5];try{d=decodeURIComponent(d)}catch{}
+      uparts.push({t:url.slice(last,m.index)+m[4]+m[5]+'='},{v:curlVar(d,used)});last=m.index+m[0].length}
+    uparts.push({t:url.slice(last)})}
+  const args=[],ae=hdr(rq.headers,'accept-encoding'),cookies=[];
+  let body=typeof rq.postData?.text==='string'?rq.postData.text:'';
+  if(!body&&Array.isArray(rq.postData?.params)&&rq.postData.params.length)body=rq.postData.params.map(p=>encodeURIComponent(p?.name??'')+'='+encodeURIComponent(p?.value??'')).join('&');
+  const m=String(x.method||'GET').toUpperCase();
+  if(m==='HEAD')args.push('--head');else if(!((m==='GET'&&!body)||(m==='POST'&&body)))args.push('-X '+curlQ([{t:m}]));
+  (Array.isArray(rq.headers)?rq.headers:[]).forEach(h=>{
+    const n=String(h?.name??'').trim(),v=String(h?.value??''),ln=n.toLowerCase();
+    if(!n||n.startsWith(':')||ln==='content-length'||ln==='accept-encoding'||(ln==='host'&&v.toLowerCase()===String(x.host).toLowerCase()))return;
+    let parts=[{t:n+': '+v}];
+    if(!keep&&v){
+      if(ln==='cookie'){v.split(';').forEach(c=>{const k=c.split('=')[0].trim();if(k)cookies.push(k)});parts=[{t:n+': '},{v:curlVar('cookie',used)}]}
+      else if(ln==='authorization'||ln==='proxy-authorization'){const p=ln==='proxy-authorization'?'proxy_':'',s=v.trim().match(/^(\S+)\s+\S/);
+        parts=s?[{t:n+': '+s[1]+' '},{v:curlVar(p+(/^bearer$/i.test(s[1])?'token':/^basic$/i.test(s[1])?'basic_credentials':'auth_token'),used)}]:[{t:n+': '},{v:curlVar(p+'authorization',used)}]}
+      else if(SAN_H.test(ln))parts=[{t:n+': '},{v:curlVar(n,used)}];
+      else parts=[{t:n+': '+scrubText(v,T,true)}]}
+    args.push('-H '+curlQ(parts))});
+  if(body)args.push('--data-raw '+curlQ([{t:keep?body:scrubBody(body,rq.postData?.mimeType,T)}]));
+  if(/gzip|br|deflate|zstd/i.test(ae))args.push('--compressed');
+  if(/^wss?:/i.test(url))notes.push('WebSocket URLs need curl 7.86 or later');
+  const vars=[...used],head=[];
+  if(vars.length)head.push('# Set '+vars.join(', ')+' before running'+(cookies.length?` (cookies sent: ${cookies.join(', ')})`:'')+'. Values were removed so this is safe to share.');
+  if(red)head.push(`# ${red} other secret value${red>1?'s':''} (JWTs, secret JSON fields, emails) replaced with ${RX}.`);
+  return {cmd:head.concat(['curl '+curlQ(uparts)+(args.length?' \\\n  '+args.join(' \\\n  '):'')]).join('\n'),vars,red,notes};
+}
+function curlHTML(x){
+  if(!curlOK(x))return `<div class="curl"><h3 class="sec">Replay as cURL</h3><p class="note" style="margin:0">Can't be replayed with cURL: ${esc((String(x.url).match(/^[a-z][a-z0-9+.-]*:/i)||['this'])[0])} URLs only exist inside the browser.</p></div>`;
+  const c=curlOf(x,curlKeep),cmd=c.cmd.length>4000?c.cmd.slice(0,4000)+'\n… (truncated here; Copy gets all of it)':c.cmd;
+  return `<div class="curl"><h3 class="sec">Replay as cURL</h3><pre class="out">${esc(cmd)}</pre>
+    <div class="acts"><button class="primary" id="curlCopy">Copy as cURL</button><label class="keep"><input type="checkbox" id="curlKeep"${curlKeep?' checked':''}> Keep real cookie &amp; token values</label></div>
+    <p class="note">${curlKeep?'<span class="pill warn">live secrets</span> This has the customer\'s real cookies and tokens in it. Run it yourself; don\'t paste it into a ticket.':c.vars.length||c.red?'Secrets are swapped for shell variables like <code>$TOKEN</code>, so it can go straight into a ticket. Engineering sets them and adds <code>-v</code> to replay the exact call.':'Nothing secret in this request, so it\'s safe to share as is. Add <code>-v</code> to see the full exchange.'}${c.notes.length?' '+esc(c.notes.join('. '))+'.':''}</p></div>`;
+}
+function curlBind(x){
+  const b=$('#curlCopy');if(b)b.onclick=()=>copyCurl(x);
+  const k=$('#curlKeep');if(k)k.onchange=()=>{curlKeep=k.checked;const box=$('#detail .curl');if(box){box.outerHTML=curlHTML(x);curlBind(x)}};
+}
+function copyCurl(x){const c=curlOf(x,curlKeep);copyText(c.cmd,curlKeep?'Copied as cURL with the real cookie and token values':c.vars.length?'Copied as cURL with '+c.vars.map(v=>'$'+v).join(', ')+' placeholders':'Copied as cURL')}
 
 function summary(){
   const a=analyze(),red=$('#redact').value==='1',U=x=>red?x.host+x.path.split('?')[0]:x.url;
@@ -1549,7 +1624,7 @@ function makeSample(){
     via(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/feature-flags',200,'application/json',92,{wait:3,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'no-cache',date:'Mon, 16 Nov 2026 14:29:52 GMT'},body:'{"org":"org_northwind","flags":{"reports_v2":false,"bulk_export":true,"new_billing":false}}'}),{_fetchedViaServiceWorker:true,_serviceWorkerResponseSource:'cache-storage',_responseCacheStorageCacheName:'acme-api-v4.11.2'}),
     via(mk('GET','https://api.acmecloud.io/v2/config',200,'application/json',66,{wait:2,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'private, max-age=3600',date:'Wed, 18 Nov 2026 16:55:05 GMT'},body:'{"apiVersion":"2026-10-01","maintenance":false,"supportChat":true}'}),{},'disk'),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),
-    mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')}}),
+    mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json','accept-encoding':'gzip, deflate, br, zstd',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')},post:'{"format":"csv","dataset":"members","columns":["email","role","seats","last_active"],"notify":"dana@northwind.co"}'}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp'}}),
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,reqH:tp('2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c','5e7a9c1b3d5f7a9c'),resH:{'x-request-id':'req_7Hc2M4bLq'}}),
     mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),
