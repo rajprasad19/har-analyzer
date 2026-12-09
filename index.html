@@ -201,6 +201,14 @@ button.cb{padding:1px 6px;margin-left:6px;font:600 10.5px var(--mono);border-rad
 button.cb:hover,button.cb:focus-visible{color:var(--accent);border-color:var(--accent);outline:none}
 #detail .grid>div{min-width:0}
 @media (max-width:900px){#detail .grid{grid-template-columns:minmax(0,1fr)!important}}
+.pay .kv{grid-template-columns:minmax(90px,max-content) minmax(0,1fr);gap:5px 14px}
+.pay .kv dt{overflow-wrap:anywhere}
+.pay .kv dd{word-break:normal;overflow-wrap:anywhere;min-width:0;white-space:pre-wrap}
+.pay h3.sec:first-child{margin-top:18px}
+.pay .kv dd small{color:var(--dim);font-size:11.5px;margin-left:4px;white-space:nowrap}
+.pay .rx{color:var(--warn)}
+.pay .bad-json{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin:0 0 8px}.pay .bad-json .note{margin:0}
+@media (max-width:600px){.pay .kv{grid-template-columns:minmax(0,1fr);gap:0}.pay .kv dd{margin-bottom:7px}}
 .curl h3.sec:first-child{margin-top:18px}
 .curl pre.out{max-height:260px;font-size:12px;white-space:pre;word-break:normal;overflow:auto}
 .curl .acts{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin-top:10px}
@@ -1199,12 +1207,74 @@ function detail(x){
   <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
+  ${payHTML(x)}
   ${curlHTML(x)}
   ${body?`<h3 class="sec">Response body</h3><pre class="out">${esc(body.length>3000?body.slice(0,3000)+'\n… (truncated)':body)}</pre>`:''}</div>
   <div><h3 class="sec">Request headers</h3>${H(e.request.headers,1)}<h3 class="sec">Response headers</h3>${H(e.response?.headers)}</div></div>`;
   curlBind(x);
   $('#detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
+
+// Request payload: what the browser actually sent, which is the first question on any 400 or 422 escalation. JSON is
+// pretty-printed (or flagged when it doesn't parse), form fields are listed by name, and multipart uploads are split into
+// their parts with each one's name, file name, type and size. Passwords, tokens, secret JSON fields, token-like form fields,
+// JWTs and bearer tokens are masked with the sanitized HAR's rules. Emails and everything else are shown as sent, since
+// this view never leaves the browser (the sanitized HAR and Copy as cURL still redact emails).
+function bytesOf(s){return new TextEncoder().encode(String(s??'')).length}
+function payJSON(v,k,T){
+  if(sensK(k)&&(typeof v==='string'||typeof v==='number')&&v!==''&&v!==RX){T('jk',k);return RX}
+  if(typeof v==='string')return scrubText(v,T,true,true);
+  if(Array.isArray(v))return v.map(x=>payJSON(x,null,T));
+  if(v&&typeof v==='object'){const o=Object.create(null);for(const key of Object.keys(v))o[key]=payJSON(v[key],key,T);return o}
+  return v}
+function payParts(text,ct){
+  const b=String(ct||'').match(/boundary=(?:"([^"]+)"|([^;\s]+))/i),bd=b&&(b[1]||b[2]);if(!bd)return null;
+  const segs=text.split('--'+bd);if(segs.length<2)return null;
+  const parts=[];
+  for(const seg of segs.slice(1)){if(/^--/.test(seg))break;
+    const s=seg.replace(/^\r?\n/,''),i=s.search(/\r?\n\r?\n/),head=i<0?s:s.slice(0,i),body=i<0?'':s.slice(i).replace(/^\r?\n\r?\n/,'').replace(/\r?\n$/,'');
+    const cd=(head.match(/content-disposition:([^\r\n]*)/i)||[])[1]||'',q=re=>{const m=cd.match(re);return m?m[1]??m[2]:null};
+    const file=q(/\bfilename="([^"]*)"|\bfilename=([^;\s]+)/i);
+    parts.push({name:q(/\bname="([^"]*)"|\bname=([^;\s]+)/i)??'',file,type:((head.match(/content-type:([^\r\n]*)/i)||[])[1]||'').trim(),size:bytesOf(body),value:file==null?body:null})}
+  return parts}
+function payInfo(x){
+  const rq=x.e.request||{},pd=rq.postData&&typeof rq.postData==='object'?rq.postData:null;
+  const text=typeof pd?.text==='string'?pd.text:'',params=Array.isArray(pd?.params)?pd.params.filter(p=>p&&typeof p==='object'):[];
+  const ct=String(pd?.mimeType||hdr(rq.headers,'content-type')||''),lc=ct.toLowerCase(),m=String(x.method||'').toUpperCase();
+  const masked=[],T=(cat,name)=>masked.push(cat==='jwt'?'JWT':cat==='br'?'bearer token':cat==='pw'?'URL password':String(name||''));
+  const sens=n=>sensQ(n)||sensK(n),field=(name,v)=>sens(name)&&v!==''&&v!==RX?(T('q',name),RX):scrubText(v,T,true,true);
+  const base={ct,masked,size:text?bytesOf(text):+rq.bodySize>0?+rq.bodySize:0};
+  if(!text&&!params.length)return +rq.bodySize>0?{...base,kind:'missing'}:/^(POST|PUT|PATCH)$/.test(m)?{...base,kind:'none'}:null;
+  if(lc.includes('multipart/')){
+    const parts=text?payParts(text,/boundary=/i.test(ct)?ct:hdr(rq.headers,'content-type')):params.map(p=>({name:String(p.name??''),file:p.fileName??null,type:String(p.contentType||''),size:typeof p.value==='string'?bytesOf(p.value):null,value:p.fileName==null?String(p.value??''):null}));
+    if(parts)return {...base,kind:'multipart',parts:parts.map(p=>p.file==null?{...p,value:field(p.name,p.value)}:p)}}
+  if(lc.includes('x-www-form-urlencoded')||(!text&&params.length)){
+    let f=params.length?params.map(p=>[String(p.name??''),String(p.value??'')]):[];
+    if(!f.length)try{f=[...new URLSearchParams(text)]}catch{f=[]}
+    if(!text)base.size=bytesOf(f.map(([n,v])=>n+'='+v).join('&'));
+    return {...base,kind:'form',fields:f.map(([n,v])=>({name:n,value:field(n,v)}))}}
+  if(lc.includes('json')||/^\s*[\[{]/.test(text)){
+    try{return {...base,kind:'json',pretty:JSON.stringify(payJSON(JSON.parse(text),null,T),null,2)}}
+    catch(err){if(lc.includes('json'))return {...base,kind:'badjson',err:err.message,text:scrubText(text,T,true,true)}}}
+  if(/[\x00-\x08\x0e-\x1f]/.test(text.slice(0,4000)))return {...base,kind:'binary'};
+  return {...base,kind:'text',text:scrubText(text,T,true,true)}}
+const PAY_K={json:'JSON',badjson:'JSON',form:'Form fields',multipart:'Multipart',text:'Text',binary:'Binary'};
+function payHTML(x){
+  const p=payInfo(x);if(!p)return '';
+  const rx=s=>esc(s).split(RX).join(`<span class="rx">${RX}</span>`),cut=(s,n)=>s.length>n?s.slice(0,n)+'\n… (truncated)':s;
+  const hd=`<h3 class="sec">Request payload${PAY_K[p.kind]?' · '+PAY_K[p.kind]:''}${p.size?' · '+fmtB(p.size):''}</h3>`;
+  if(p.kind==='none')return `<div class="pay">${hd}<p class="note" style="margin:0">No request body was captured for this ${esc(String(x.method).toUpperCase())}.</p></div>`;
+  if(p.kind==='missing')return `<div class="pay">${hd}<p class="note" style="margin:0">The HAR records a ${fmtB(p.size)} body but not its content. Browsers often leave out file uploads and very large bodies.</p></div>`;
+  if(p.kind==='binary')return `<div class="pay">${hd}<p class="note" style="margin:0">Binary content${p.ct?' ('+esc(p.ct)+')':''}, not shown.</p></div>`;
+  let body='';
+  if(p.kind==='json')body=`<pre class="out">${rx(cut(p.pretty,20000))}</pre>`;
+  else if(p.kind==='badjson')body=`<div class="bad-json"><span class="pill bad">not valid JSON</span> <span class="note">${esc(clip(p.err,160))}. The server would likely reject this with a 400.</span></div><pre class="out">${rx(cut(p.text,20000))}</pre>`;
+  else if(p.kind==='text')body=`<pre class="out">${rx(cut(p.text,20000))}</pre>`;
+  else if(p.kind==='form')body=p.fields.length?`<dl class="kv">${p.fields.map(f=>`<dt>${esc(f.name)||'<span class="note">(no name)</span>'}</dt><dd class="mono">${f.value===RX?'<span class="pill warn">masked</span>':f.value===''?'<small>(empty)</small>':rx(clip(f.value,400))}</dd>`).join('')}</dl>`:'<span class="note">No fields</span>';
+  else if(p.kind==='multipart')body=p.parts.length?`<dl class="kv">${p.parts.map(q=>`<dt>${esc(q.name)||'<span class="note">(no name)</span>'}</dt><dd class="mono">${q.file!=null?`<span class="pill info">file</span> ${esc(q.file)||'(no file name)'} <small>${[q.type,q.size!=null?fmtB(q.size):''].filter(Boolean).map(esc).join(' · ')}</small>`:q.value===RX?'<span class="pill warn">masked</span>':(q.value===''?'<small>(empty)</small>':rx(clip(q.value,400)))+(q.size?` <small>${fmtB(q.size)}</small>`:'')}</dd>`).join('')}</dl>`:'<span class="note">No parts found</span>';
+  const names=[...new Set(p.masked.filter(Boolean))];
+  const note=p.masked.length?`<span class="pill warn">${p.masked.length} masked</span> ${names.length?esc(names.join(', '))+': ':''}secret values are hidden with the same rules as the sanitized HAR. Everything else is exactly what the browser sent.`:'Exactly what the browser sent. Nothing secret found.';
+  return `<div class="pay">${hd}${body}<p class="note">${note}</p></div>`}
 
 // Copy as cURL: rebuilds a request as a bash command engineering can replay against staging or with -v, instead of
 // asking the customer to reproduce it again. By default the Cookie, Authorization and API-key/token header values, token-like
@@ -1350,7 +1420,8 @@ const SAN_CAT=[['ck','Cookie values sent (Cookie header)'],['sc','Cookie values 
 function sensQ(n){let d=n;try{d=decodeURIComponent(n)}catch{}d=d.replace(/\[\]$/,'');return SAN_Q.test(d)||SAN_SUF.test(d)}
 function sensK(k){return typeof k==='string'&&(SAN_K.test(k)||/(token|secret|password)$/i.test(k))}
 // full=false is for JS and CSS bodies: only JWTs and bearer tokens, since "?code=" or "a@b.c" in minified code isn't a secret.
-function scrubText(s,T,full){
+// keepEm leaves email addresses alone (the request detail shows them; the sanitized HAR and cURL still redact them).
+function scrubText(s,T,full,keepEm){
   if(typeof s!=='string'||!s)return s;
   if(full){
     s=s.replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^\/\s@:?#"'<>]+):([^\/\s@?#"'<>]+)@/gi,(m,p,u,pw)=>pw===RX?m:(T('pw','',pw),p+u+':'+RX+'@'));
@@ -1358,7 +1429,7 @@ function scrubText(s,T,full){
   }
   s=s.replace(/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g,m=>(T('jwt','',m),RX));
   s=s.replace(/\b(Bearer|Basic)(\s+|%20|\+)([A-Za-z0-9\-._~+/]+=*)/gi,(m,k,sp,v)=>v===RX||(!/\d/.test(v)&&v.length<20)?m:(T('br',k,v),k+sp+RX));
-  if(full)s=s.replace(/([A-Za-z0-9._%+-]+)(@|%40)([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,24}))\b/g,(m,l,at,d,tld)=>l===RX||/^(png|jpe?g|gif|svg|webp|avif|ico|js|mjs|css|map|woff2?|ttf|html?)$/i.test(tld)?m:(T('em',''),RX+at+d));
+  if(full&&!keepEm)s=s.replace(/([A-Za-z0-9._%+-]+)(@|%40)([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,24}))\b/g,(m,l,at,d,tld)=>l===RX||/^(png|jpe?g|gif|svg|webp|avif|ico|js|mjs|css|map|woff2?|ttf|html?)$/i.test(tld)?m:(T('em',''),RX+at+d));
   return s;
 }
 function scrubBody(s,mime,T){
@@ -1588,7 +1659,7 @@ function makeSample(){
   const embTok=jwt({alg:'HS256'},{iss:'https://sso.acmecloud.io/',aud:'chartwell-embed',sub:'usr_4182',iat:T-850,exp:T-250,dashboards:['weekly-usage']});
   const mk=(method,url,status,mime,size,tm,extra={})=>{off+=extra.gap??40;const timings={blocked:2,dns:extra.dns||-1,connect:extra.conn||-1,ssl:extra.ssl||-1,send:1,wait:tm.wait,receive:tm.recv};
     const time=Object.values(timings).reduce((s,v)=>s+(v>0?v:0),0),wire=extra.enc?extra.wire:size;
-    return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36','sec-ch-ua':'"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"','sec-ch-ua-mobile':'?0','sec-ch-ua-platform':'"macOS"',...((a=>a?{authorization:'Bearer '+a}:{})(extra.auth??(method!=='OPTIONS'&&url.startsWith('https://api.acmecloud.io/')?apiTok:null))),...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:'application/json',text:extra.post}}:{})},
+    return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36','sec-ch-ua':'"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"','sec-ch-ua-mobile':'?0','sec-ch-ua-platform':'"macOS"',...((a=>a?{authorization:'Bearer '+a}:{})(extra.auth??(method!=='OPTIONS'&&url.startsWith('https://api.acmecloud.io/')?apiTok:null))),...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:extra.postMime||'application/json',text:extra.post,...(extra.params?{params:extra.params}:{})}}:{})},
       response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire,...(extra.err?{_error:extra.err}:{})},
       cache:{},timings,serverIPAddress:extra.ip||'104.18.22.61',_resourceType:extra.rt||''}};
   // The app runs a browser tracing agent (RUM) that adds a W3C traceparent to some API calls, so those can be found in the
@@ -1599,6 +1670,10 @@ function makeSample(){
   // memory or disk cache, or _fetchedViaServiceWorker and its source for a service worker. They start alongside the request
   // before them (gap 0), so the rest of the timeline doesn't move.
   const via=(e,r,fc)=>{Object.assign(e.response,r,{_transferSize:0,bodySize:0});if(fc)e._fromCache=fc;return e};
+  // The avatar upload's multipart body: the image (placeholder bytes standing in for the PNG), the crop box and the user ID.
+  const avatarBody=['------acme','Content-Disposition: form-data; name="avatar"; filename="dana-headshot.png"','Content-Type: image/png','',
+    'PNG'+Array.from({length:2604},(_,i)=>'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[(i*7919+13)%62]).join(''),
+    '------acme','Content-Disposition: form-data; name="crop"','','{"x":0,"y":24,"size":512}','------acme','Content-Disposition: form-data; name="user_id"','','usr_4182','------acme--',''].join('\r\n');
   const E=[
     mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,reqH:{cookie:'__Host-acme_prefs=theme%3Ddark; acme_session=s%3A7Lw2Qe0.Xv5nB8rT1kPz; acme_onboarding=step-3'},sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),
     // Grammarly injects a stylesheet from the extension into the page: harmless here, but it shows up under Environment.
@@ -1629,7 +1704,7 @@ function makeSample(){
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,reqH:tp('2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c','5e7a9c1b3d5f7a9c'),resH:{'x-request-id':'req_7Hc2M4bLq'}}),
     mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),
     // The customer's ad blocker stops the analytics call before it leaves the browser.
-    mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:'',err:'net::ERR_BLOCKED_BY_CLIENT',reqH:{'x-api-key':'tpa_live_8c41f9e2b7d05a63'}}),
+    mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:'',err:'net::ERR_BLOCKED_BY_CLIENT',reqH:{'x-api-key':'tpa_live_8c41f9e2b7d05a63','content-type':'application/x-www-form-urlencoded'},post:'event=page_view&page=%2Fdashboard&org=org_northwind&anon_id=a_51c0e9',postMime:'application/x-www-form-urlencoded',params:[{name:'event',value:'page_view'},{name:'page',value:'/dashboard'},{name:'org',value:'org_northwind'},{name:'anon_id',value:'a_51c0e9'}]}),
     // The notification bell re-fetches on every render with a cache-busting ?_= param, until the API starts returning 429.
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732611',200,'application/json',58,{wait:66,recv:1},{rt:'fetch',conn:158,ssl:352,gap:30,resH:{'x-request-id':'req_7Hc2Mx1Aa'},body:'{"unread":3}'}),
     mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732794',200,'application/json',58,{wait:63,recv:1},{rt:'fetch',conn:161,ssl:338,gap:180,resH:{'x-request-id':'req_7Hc2Mx4Bc'},body:'{"unread":3}'}),
@@ -1648,10 +1723,10 @@ function makeSample(){
     mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/integrations/slack',200,'application/json',131,{wait:88,recv:1},{rt:'fetch',gap:40,resH:{'x-request-id':'req_7Hc2R0kTb'},body:'{"connected":true,"error":{"code":"token_revoked","message":"The Slack token was revoked by a workspace admin."}}'}),
     // Saving org settings: the API's preflight doesn't allow PATCH or the custom client header, so the browser blocks the call.
     mk('OPTIONS','https://api.acmecloud.io/v2/orgs/org_northwind/settings',204,'',0,{wait:34,recv:1},{rt:'preflight',st:'No Content',gap:700,reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'PATCH','access-control-request-headers':'authorization,content-type,x-acme-client'},resH:{'access-control-allow-origin':'https://app.acmecloud.io','access-control-allow-methods':'GET, POST, PUT, DELETE','access-control-allow-headers':'authorization, content-type','access-control-max-age':'600',vary:'Origin'}}),
-    mk('PATCH','https://api.acmecloud.io/v2/orgs/org_northwind/settings',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:6,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'application/json','x-acme-client':'web/4.12.0'}}),
+    mk('PATCH','https://api.acmecloud.io/v2/orgs/org_northwind/settings',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:6,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'application/json','x-acme-client':'web/4.12.0'},post:'{"name":"Northwind","default_role":"member","sso":{"enforce":true,"provider":"okta","client_id":"0oa8f2northwind","client_secret":"nw_okta_cs_7Rk2Pq9Xv4Lm1Zt8"}}'}),
     // Avatar upload: the uploads host doesn't route OPTIONS at all (405, no CORS headers).
     mk('OPTIONS','https://uploads.acmecloud.io/v1/avatars',405,'text/plain',18,{wait:27,recv:1},{rt:'preflight',st:'Method Not Allowed',gap:500,dns:20,conn:26,ssl:35,ip:'104.18.24.12',reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'POST','access-control-request-headers':'authorization'},resH:{allow:'POST','cf-ray':'8e4f2b1d0c6a5f17-SEA'},body:'Method Not Allowed'}),
-    mk('POST','https://uploads.acmecloud.io/v1/avatars',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:4,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'multipart/form-data; boundary=----acme'}}),
+    mk('POST','https://uploads.acmecloud.io/v1/avatars',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:4,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'multipart/form-data; boundary=----acme'},post:avatarBody,postMime:'multipart/form-data; boundary=----acme'}),
     mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,{wait:210,recv:8},{rt:'script',dns:44,conn:61,ip:'93.184.216.34',sc:['lw_uid=8f3a2c91d4; Domain=legacy-widgets.net; Path=/; Max-Age=31536000; Secure; SameSite=None']}),
     // Customer clicks Reports and gets bounced through SSO and back again: a login redirect loop. The callback sets the session
     // cookie with SameSite=None but no Secure, so Chrome drops it and the next page sends the user back to log in.
