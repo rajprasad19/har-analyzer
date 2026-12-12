@@ -145,6 +145,7 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 @media (max-width:600px){#reps .opt{display:none}#reps th,#reps td{padding:6px 6px}#reps td.url{max-width:120px}#reps td.url small{display:none}}
 .chain.info{border-left-color:var(--info)}
 .ck>b{overflow-wrap:anywhere}
+.mx>b{overflow-wrap:anywhere}
 @media (max-width:600px){.ck .hop .u small{display:none}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
@@ -268,7 +269,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -300,7 +301,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;sanMemo=null;swMemo=null;initMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -313,8 +314,9 @@ function analyze(){
   const lv=liveInfo(),slowL=entries.filter(x=>x.time>=slow&&x.status!==0&&!lv.byI.get(x.i)?.ok);
   const ttfb=entries.filter(x=>(x.e.timings?.wait||0)>=Math.min(800,slow*.8));
   const by=a=>[...new Set(a.map(x=>x.host))].join(', ');
+  const mx=mxInfo(),mx0=s0.filter(x=>mx.active.some(m=>m.x===x)||mx.down.some(m=>m.hard&&m.y===x)).length;
   if(s5.length)F.push(['bad',`${s5.length} server error${s5.length>1?'s':''} (5xx)`,`The server failed to handle these requests (${by(s5)}). That points to the backend, not the customer's browser. Escalate to engineering with the timestamps and request IDs.`]);
-  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()]);
+  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()+(mx0?` ${mx0===s0.length?(s0.length>1?'All of them were':'It was'):mx0+' of them '+(mx0>1?'were':'was')} plain http:// on an https page, so the browser blocked ${mx0>1?'them':'it'} as mixed content. See Mixed content.`:'')]);
   if(cf.length){const c=cf[0],b=c.blocked!==null?entries[c.blocked]:null;F.push(['bad',`${cf.length} CORS preflight failure${cf.length>1?'s':''}`,`The preflight for ${c.reqM||'the request'} ${shortU(c.x.url)} from ${c.origin||'an unknown origin'} failed: ${c.probs.map(p=>p.short).join('; ')}. ${b&&b.status===0?`The browser then blocked the ${b.method} (status 0).`:b?`The ${b.method} that followed got ${b.status}.`:`The ${c.reqM||'real request'} was never sent.`} The API needs to ${c.need}.${cf.length>1?` ${cf.length-1} more below.`:''} The exact headers to return are listed under CORS preflights.`])}
   const hid=hiddenErrors();
   if(hid.length){const h=hid[0],st=[...new Set(hid.map(y=>y.x.status))].join('/'),gq=hid.some(y=>y.gql);F.push(['bad',`${hid.length} error${hid.length>1?'s':''} hidden inside ${st} response${hid.length>1?'s':''}`,`${hid.length>1?'These requests':'This request'} returned ${st}, so ${hid.length>1?'they don\'t':'it doesn\'t'} count as failed, but the JSON body says something went wrong. First: ${h.x.method} ${shortU(h.x.url)}${h.op?' ('+h.op+')':''}: "${clip(h.items[0].msg,140).replace(/[.!]+$/,'')}". This is often the real bug behind "the page loads but my data never shows up" or a button that silently does nothing. Escalate with the endpoint${gq?', the GraphQL operation':''} and the error message, not the status code.${hid.length>1?` ${hid.length-1} more below.`:''}`])}
@@ -369,10 +371,21 @@ function analyze(){
   const ii=initInfo(fail,hid,cf,lv.failed);
   if(ii.ext.length){const g=ii.ext,n=g.reduce((s,y)=>s+y.xs.length,0),ex=g.every(y=>y.o.party==='ext'),f=y=>{const x=y.xs[0].x;return `${shortU(y.o.top.url)} started ${y.xs.length>1?y.xs.length+' of them, first ':''}${y.xs[0].why==='never opened'?'the '+(x.e._resourceType==='eventsource'?'event stream':'WebSocket')+' to '+x.host+' that never opened':(x.status?'the '+x.status:'the failed')+' '+x.method+' '+shortU(x.url)}`};
     F.push(['info',`${n} failed request${n>1?'s':''} started by ${ex?(g.length>1?g.length+' browser extensions':'a browser extension'):g.length>1?g.length+' third-party scripts':'a third-party script'}`,`${g.slice(0,3).map(f).join('; ')}${g.length>3?`; ${g.length-3} more`:''}. ${ex?'A request an extension makes isn\'t the app\'s bug: retry in an incognito window with extensions off to confirm.':'Scripts from another site are usually an embedded widget, a tag or an SDK, so the fix is in that vendor\'s setup (its token, key or allowed domains) rather than your API. Route it to whoever owns that integration, or the vendor.'} Every failure is grouped by the script that fired it under Initiators.`])}
-  const mixed=entries.filter(x=>x.url.startsWith('http:'));if(mixed.length)F.push(['warn','Insecure http:// requests',`${mixed.length} request(s) over plain HTTP. Browsers may block these as mixed content.`]);
+  if(mx.items.length){const A=mx.active,D=mx.down,P=mx.passive,n=mx.items.length,f=mx.items[0],k=f.role.k,pl=(c,w)=>c+' '+w+(c>1?'s':'');
+    const parts=[A.length?pl(A.length,'active request'):'',D.length?pl(D.length,'https → http redirect'):'',P.length?pl(P.length,'passive request'):''].filter(Boolean);
+    let d;
+    if(f.kind==='active')d=`First: the ${k} ${shortU(f.x.url)} on ${shortU(f.page)} ${f.x.status===0?'was blocked by the browser (status 0)':'got '+f.x.status+' in this HAR, but current browsers block it'}. An https page can't load scripts, API calls, iframes, stylesheets or fonts over plain http, so whatever needs it quietly doesn't work, with only a console warning. That's often the whole answer to "the widget is blank".`;
+    else if(f.kind==='down')d=`${shortU(f.x.url)} redirected to ${shortU(f.to)}. ${f.top?'The page ends up on plain http, so the address bar says "Not secure".':f.hard?`The browser blocks the ${k} it leads to, so it never loads.`:`The ${k} loads over plain http, so the page loses its padlock.`} It's usually a load balancer that ends TLS and an app that builds redirects from the http it sees.`;
+    else d=`${shortU(f.x.url)} loads over plain http on ${shortU(f.page)}, so the page loses its padlock. That's the usual answer to "the padlock says Not secure".`;
+    if(f.kind!=='down'&&D.length)d+=` ${pl(D.length,'https response')} redirected down to http, usually a load balancer that ends TLS and an app that doesn't trust X-Forwarded-Proto.`;
+    if(f.kind!=='passive'&&P.length)d+=` ${pl(P.length,'image or media file')} also load${P.length>1?'':'s'} over http, which drops the padlock ("Not secure").`;
+    F.push([A.length||D.some(m=>m.hard)?'bad':'warn',`Mixed content: ${parts.join(', ')}`,`${d} ${D.length===n?'The fix is on the server: redirect to https, or to a relative path.':`The fix is to serve ${n>1?'them':'it'} over https, or send Content-Security-Policy: upgrade-insecure-requests on the page.`} ${n>1?'Each one is':'It\'s'} listed under Mixed content.`])}
+  if(mx.pageHttp.length||mx.onHttp.length){const p=mx.pageHttp[0]?.url||mx.onHttp[0].page,o=mx.onHttp.length;
+    F.push(['warn',`Page loaded over plain http`,`${p.split('?')[0]} itself loaded over http://, so the address bar says "Not secure" for everything on it, Secure cookies can't be set, and anyone on the network can read or change the traffic.${o?` ${o} more request${o>1?'s':''} on it also went over http.`:''} Check that the site redirects http to https (and sends HSTS), and that links and bookmarks use https.`])}
+  if(mx.other.length){const o=mx.other.length;F.push(['warn','Insecure http:// requests',`${o} request${o>1?'s':''} over plain HTTP. The HAR doesn't show the page ${o>1?'they':'it'} came from. If that page is https, browsers block scripts and API calls like ${o>1?'these':'this'} as mixed content.`])}
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii};A.tr=traceRows(A);return A;
+  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -643,6 +656,86 @@ function cookieHTML(c){
   <ul class="probs">${items}</ul>
   <ol class="hops">${hop(x,'•','<span class="pill">set it</span>')}${tail}</ol>
   <span class="lbl">Set-Cookie (value hidden)</span><pre class="out">${esc(clip((c.name?c.name+'=':'')+(c.hasV?'•••':'')+(c.attrs?'; '+c.attrs:''),300))}</pre></div>`;
+}
+
+// Mixed content: an https page loading anything over plain http:// or ws://. Active content (scripts, fetch/XHR, iframes,
+// stylesheets, fonts, WebSockets, event streams) is blocked outright and usually shows up as status 0. Passive content
+// (images, audio, video) loads without the padlock, or current browsers try it over https first. Also flags https
+// responses that redirect down to http, and a page that itself loaded over http. A request's page comes from its pageref,
+// else the last top-level navigation that landed before it, else its Origin header. localhost and 127.0.0.1 count as
+// secure, as they do in browsers, and Chrome's internal HSTS upgrades (307 + Non-Authoritative-Reason) are skipped.
+const MX_RT={script:'script',stylesheet:'stylesheet',font:'font',xhr:'XHR call',fetch:'API call',websocket:'WebSocket',eventsource:'event stream',manifest:'manifest',texttrack:'subtitle track'};
+function mxLocal(h){h=bareHost(h).replace(/^\[|\]$/g,'');return h==='localhost'||h.endsWith('.localhost')||/^127\.\d+\.\d+\.\d+$/.test(h)||h==='::1'}
+function mxInsecure(u){try{const x=new URL(u);return (x.protocol==='http:'||x.protocol==='ws:')&&!mxLocal(x.hostname)}catch{return false}}
+function mxSecure(u){try{const x=new URL(u);return x.protocol==='https:'||x.protocol==='wss:'}catch{return false}}
+function mxHSTS(x){return x.status===307&&!!(hdr(x.e.response?.headers,'non-authoritative-reason')||/internal redirect/i.test(String(x.e.response?.statusText||'')))}
+function mxTop(x){const rt=String(x.e._resourceType||'').toLowerCase(),it=String(x.e._initiator?.type||'').toLowerCase();return (rt==='document'||(!rt&&x.type==='doc'))&&it!=='parser'&&it!=='script'}
+function mxRole(x){
+  const rt=String(x.e._resourceType||'').toLowerCase(),mt=String(x.e.response?.content?.mimeType||'').toLowerCase(),u=String(x.url).toLowerCase();
+  if(/^wss?:/.test(u))return {k:'WebSocket',passive:false};
+  if(rt==='image'||rt==='media')return {k:rt==='media'?'video or audio file':'image',passive:true};
+  if(!rt&&(/^(image|audio|video)\//.test(mt)||/\.(png|jpe?g|gif|svg|webp|avif|ico|mp4|webm|mp3|ogg)(\?|$)/.test(u)))return {k:/^(audio|video)\//.test(mt)||/\.(mp4|webm|mp3|ogg)(\?|$)/.test(u)?'video or audio file':'image',passive:true};
+  if(rt==='document')return {k:'iframe',passive:false};
+  return {k:MX_RT[rt]||{api:'API call',js:'script',css:'stylesheet',font:'font'}[x.type]||'request',passive:false};
+}
+function mxInfo(){
+  if(mixMemo)return mixMemo;
+  const ord=entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i),isU=s=>/^https?:\/\//i.test(String(s||'').trim());
+  const pages=new Map((harInfo?.pages||[]).filter(p=>typeof p.id==='string'&&isU(p.title)).map(p=>[p.id,String(p.title).trim()]));
+  const tops=ord.filter(x=>mxTop(x)&&x.status>=200&&x.status<300),envP=envInfo().page,after=(y,x)=>y.start>x.start||(y.start===x.start&&y.i>x.i);
+  const pageOf=x=>{const pr=pages.get(x.e.pageref);if(pr)return pr;let d=null;for(const y of tops){if(!after(x,y))break;d=y}if(d)return d.url;
+    const o=hdr(x.e.request?.headers,'origin').trim();return isU(o)?o:envP||''};
+  const items=[],seen=new Set(),pageHttp=[],onHttp=[],other=[];
+  // Downgrades first, so the http hop a redirect leads to is shown with it rather than on its own.
+  ord.forEach(x=>{if(!(x.status>=300&&x.status<400)||!mxSecure(x.url))return;
+    const r=x.e.response||{},loc=r.redirectURL||hdr(r.headers,'location'),to=loc?normU(loc,x.url):null;if(!to||!mxInsecure(to))return;
+    const y=ord.find(z=>z!==x&&!seen.has(z.i)&&after(z,x)&&normU(z.url)===to)||null;if(y&&mxHSTS(y))return;if(y){seen.add(y.i);if(mxTop(y))pageHttp.push(y)}
+    const top=mxTop(x),page=top?'':pageOf(x),role=top?{k:'page',passive:false}:mxRole(x);
+    items.push({kind:'down',x,y,to,page,top,role,hard:!top&&!role.passive&&mxSecure(page)})});
+  ord.forEach(x=>{if(seen.has(x.i)||!mxInsecure(x.url)||mxHSTS(x))return;
+    if(mxTop(x)){pageHttp.push(x);return}
+    const page=pageOf(x);if(!mxSecure(page)){(page?onHttp:other).push({x,page});return}
+    const role=mxRole(x);items.push({kind:role.passive?'passive':'active',x,page,role})});
+  const R={active:0,down:1,passive:2};
+  items.sort((p,q)=>R[p.kind]-R[q.kind]||(p.kind==='down'?q.hard-p.hard:0)||p.x.start-q.x.start||p.x.i-q.x.i);
+  return mixMemo={items,active:items.filter(m=>m.kind==='active'),down:items.filter(m=>m.kind==='down'),passive:items.filter(m=>m.kind==='passive'),pageHttp,onHttp,other};
+}
+function mxHostOf(u){try{return new URL(u).host}catch{return ''}}
+function mxSafe(u){try{const x=new URL(u);x.protocol=x.protocol==='ws:'?'wss:':'https:';return x.href}catch{return String(u)}}
+// One-line label, used by the ticket summary and the CSV (mxCap for the start of a line).
+function mxCap(s){return /^https?\b/.test(s)?s:s[0].toUpperCase()+s.slice(1)}
+function mxShort(m){const k=m.role.k;
+  if(m.kind==='active')return m.x.status===0?`${k} blocked as mixed content`:`${k} over http on an https page (current browsers block it)`;
+  if(m.kind==='passive')return `${k} over http on an https page (no padlock)`;
+  return m.top?'https → http redirect of the page':`https → http redirect of a${/^[aeiou]/i.test(k)?'n':''} ${k}${m.hard?' (blocked)':''}`;
+}
+function mxWhy(m){const x=m.x,k=m.role.k,host=mxHostOf(m.kind==='down'?m.to:x.url);
+  if(m.kind==='active')return x.status===0?`The browser blocked this ${k} because the page is https and the ${k} is plain ${x.url.startsWith('ws:')?'ws':'http'}://. It never left the browser, so the server has no record of it. Whatever needed it (a widget, a chart, a button) quietly doesn't work, with only a "Mixed Content" warning in the console.`
+    :`This HAR has a ${x.status} for it, so the browser that recorded it let it through (insecure content allowed for this site in its settings, an old browser, or a proxy that captured the traffic). Current Chrome, Edge, Firefox and Safari block a ${k} like this on an https page, so for most people it never loads.`;
+  if(m.kind==='passive')return `Images, audio and video over http still load in some browsers, but the page loses its padlock and the address bar says "Not secure". Current Chrome, Edge and Firefox try https first instead, so if ${host||'that host'} doesn't serve https the ${k} just doesn't show up.`;
+  const lb=' This usually comes from a load balancer or proxy that ends TLS and passes the request on over http: the app sees http and builds the redirect from that.';
+  if(m.top)return `The page was requested over https, but the server redirected it to plain http, so the page that loads isn't secure: the address bar says "Not secure" and cookies marked Secure aren't sent with it.`+lb;
+  if(!mxSecure(m.page))return `The server redirected an https request to plain http.`+lb;
+  return (m.hard?`The ${k} was requested over https, but the server redirected it to plain http, so the browser blocks the redirect and the ${k} never loads.`:`The ${k} was requested over https, but the server redirected it to plain http, so it loads insecurely (or not at all, if the browser upgrades it and ${host||'that host'} has no https) and the page loses its padlock.`)+lb;
+}
+function mxFix(m){
+  if(m.kind==='down')return `Make the server redirect to ${clip(mxSafe(m.to),90)} (or a relative path). Behind a load balancer, have the app trust X-Forwarded-Proto so it knows the request came in over https.`;
+  return `Load it from ${clip(mxSafe(m.x.url),90)} instead (check that ${mxHostOf(m.x.url)||'the host'} serves ${m.x.url.startsWith('ws:')?'wss':'https'}), or send Content-Security-Policy: upgrade-insecure-requests on the page so the browser asks for https itself.`;
+}
+function mxHTML(m){
+  const x=m.x,pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',bad=m.kind==='active'||m.hard;
+  const uHTML=u=>{try{const y=new URL(u);return `<small>${/^(http|ws):$/.test(y.protocol)?y.protocol+'//':''}${esc(y.host)}</small> ${esc(y.pathname+y.search)}`}catch{return esc(u)}};
+  const hop=(y,arr,tag)=>`<li class="hop" data-i="${y.i}" tabindex="0" title="${esc(y.url)}"><span class="arr">${arr}</span><span class="pill ${pc(y.status)}">${y.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(y.method)}</b> ${uHTML(y.url)}</span>${tag}</li>`;
+  const pg=m.page?`<li class="hop ghost" title="${esc(m.page)}"><span class="arr">•</span><span class="pill ${mxSecure(m.page)?'ok':'warn'}">page</span><span class="u">${uHTML(m.page)}</span></li>`:'';
+  const insec=bad?'<span class="pill bad">blocked</span>':'<span class="pill warn">insecure</span>';
+  let hops;
+  if(m.kind==='down')hops=pg+hop(x,m.page?'↳':'•','<span class="pill">https</span>')+(m.y?hop(m.y,'↳',m.top?'<span class="pill warn">http page</span>':insec):`<li class="hop ghost" title="${esc(m.to)}"><span class="arr">↳</span><span class="pill">not in HAR</span><span class="u">${uHTML(m.to)}</span>${m.top?'':insec}</li>`);
+  else hops=pg+hop(x,'↳',m.kind==='active'?(x.status===0?'<span class="pill bad">blocked</span>':'<span class="pill warn">let through</span>'):insec);
+  const head=m.kind==='active'?`Active mixed content · ${esc(m.role.k)}`:m.kind==='passive'?`Passive mixed content · ${esc(m.role.k)}`:`https → http redirect · ${esc(m.top?'the page':m.role.k)}`;
+  const why=m.kind==='down'?'A secure request was sent on to plain http.':m.kind==='active'?(x.status===0?'Blocked by the browser: it never reached the server.':'Blocked by current browsers.'):'Loads, but the page loses its padlock.';
+  return `<div class="chain ${bad?'bad':'warn'} mx"><b>${head}</b><span class="why">${why}</span>
+  <ul class="probs"><li><span class="pill ${bad?'bad':'warn'}">${bad?'✕':'!'}</span><span>${esc(mxWhy(m))}</span></li><li><span class="pill info">fix</span><span>${esc(mxFix(m))}</span></li></ul>
+  <ol class="hops">${hops}</ol></div>`;
 }
 
 // Tokens: every Authorization: Bearer header holding a JWT is decoded (header and claims only; the signature is never
@@ -1213,6 +1306,8 @@ function render(){
   ${a.hid.length?`<h3 class="sec">Errors inside 2xx responses · ${a.hid.length}</h3><div class="chains">${a.hid.slice(0,10).map(hidHTML).join('')}</div>${a.hid.length>10?`<p class="note" style="margin:-6px 0 14px">Showing the first 10 of ${a.hid.length}. All of them are in the CSV.</p>`:''}`:''}
   ${a.rc.length?`<h3 class="sec">Redirect chains · ${a.rc.length}</h3><div class="chains">${a.rc.map(chainHTML).join('')}</div>`:''}
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
+  ${a.mx.items.length?(()=>{const v=a.mx,parts=[v.active.length?v.active.length+' active':'',v.down.length?v.down.length+' https → http':'',v.passive.length?v.passive.length+' passive':''].filter(Boolean);
+    return `<h3 class="sec">Mixed content · ${parts.join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(mxHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every http:// or ws:// request made from an https page, and every https response that redirected down to http. Active content (scripts, API calls, iframes, stylesheets, fonts, sockets) is blocked outright; images, audio and video only cost the padlock. localhost counts as secure, as it does in browsers. Click a request to see its headers and timing.${v.items.length>8?` Showing 8 of ${v.items.length}.`:''}</p>`})():''}
   ${a.jw.tokens.length?(()=>{const w=a.jw.tokens,c=t=>w.filter(k=>k.worst===t).length,parts=[c('expired')?c('expired')+' expired':'',c('early')?c('early')+' not valid yet':'',c('expiring')?c('expiring')+' expiring':''].filter(Boolean);
     return `<h3 class="sec">Tokens (JWT) · ${parts.join(', ')||'all valid'} · ${w.length} decoded</h3><div class="chains">${w.slice(0,8).map(jwtHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Decoded from ${a.jw.bearer} Authorization: Bearer header${a.jw.bearer>1?'s':''}. Only the header and claims are read: the token and its signature are never shown, and the signature isn't verified. Times are by the customer's clock, when each request started.${a.jw.opaque?` ${a.jw.opaque} carried an opaque or encrypted token that can't be decoded.`:''}${w.length>8?` Showing 8 of ${w.length}.`:''}</p>`})():''}
   ${a.lv.groups.length?(()=>{const v=a.lv,parts=[v.failed.length?v.failed.length+' failed':'',v.flap.length?v.flap.length+' reconnecting':''].filter(Boolean);
@@ -1430,6 +1525,7 @@ function summary(){
   if(a.rc.length){const RU=u=>red?shortU(u):u;L.push('','**Redirect chains**');a.rc.slice(0,5).forEach(c=>{const hs=c.urls.slice(0,12).map(u=>'`'+RU(u)+'`');L.push(`- ${c.loop?'Loop, repeats after '+c.loopAt+' hop'+(c.loopAt>1?'s':''):c.n+' redirects'}: ${hs.join(' → ')}${c.urls.length>12?' → …':''}`)})}
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
+  if(a.mx.items.length){const SU=u=>red?shortU(u):u;L.push('','**Mixed content (http on an https page)**');a.mx.items.slice(0,8).forEach(m=>L.push(`- ${mxCap(mxShort(m))}: \`${m.x.status||'ERR'} ${m.x.method} ${U(m.x)}\`${m.kind==='down'?' → `'+SU(m.to)+'`':''}${m.page?' on `'+SU(m.page)+'`':''}`));if(a.mx.items.length>8)L.push(`- …and ${a.mx.items.length-8} more`)}
   if(a.jw.bad.length){L.push('','**Expired or expiring tokens (JWT)**');a.jw.bad.slice(0,8).forEach(u=>{const k=u.k;L.push(`- \`${u.x.status||'ERR'} ${u.x.method} ${U(u.x)}\` at ${u.x.e.startedDateTime}: ${jwtState(u)}. Issuer ${k.iss||'none'}, audience ${k.aud||'none'}${k.exp!==null?', exp '+fmtUTC(k.exp):''}${u.st==='expired'?(k.stale?'. A newer token was already in use':k.fresh?'. Refreshed '+fmtDur(k.fresh.sec-u.sec)+' later':'. Never refreshed in this HAR'):''}`)});if(a.jw.bad.length>8)L.push(`- …and ${a.jw.bad.length-8} more`)}
   const lvG=a.lv.groups.filter(g=>g.fails.length||g.flap);
   if(lvG.length){L.push('','**WebSocket and SSE connections**');lvG.slice(0,5).forEach(g=>{const f=g.fails[0];L.push(`- \`${g.kind==='ws'?'WebSocket':'SSE'} ${red?g.ep:g.cs[0].x.url}\`: ${g.n} connection${g.n>1?'s':''}${f?`, ${g.fails.length} failed (${liveWhy(f).s}) at ${f.x.e.startedDateTime}`:''}${g.flap?`, reconnected ${g.n-1} times in ${fmtMs(g.span)}${g.med!==null?', open ~'+fmtMs(g.med)+' each':''}${g.dropped?', '+g.dropped+(g.kind==='ws'?' cut with no close frame':' ended and reopened'):''}`:''}`)});if(lvG.length>5)L.push(`- …and ${lvG.length-5} more`)}
@@ -1446,7 +1542,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':'')+(blockedBy(x)?'; Blocked by '+BLK[blockedBy(x)]+' (ERR_BLOCKED_BY_'+blockedBy(x)+')':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
@@ -1454,6 +1550,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap){
   const kb=kmap?.get(x.i);if(kb)r.push('Cookie dropped: '+kb.map(c=>ckName(c)+' ('+c.probs.map(p=>p.short).join(', ')+')').join('; '));
   const ju=jmap?.get(x.i);if(ju)r.push(ju.st==='expired'?'Expired token (JWT expired '+fmtDur(ju.by)+' before the request)':ju.st==='early'?'Token not valid yet (JWT nbf '+fmtDur(ju.by)+' later)':'Token about to expire (JWT had '+fmtDur(ju.by)+' left)');
   const lc=lmap?.get(x.i);if(lc)r.push((lc.kind==='ws'?'WebSocket never opened: ':'Event stream never opened: ')+liveWhy(lc).s);
+  const mm=mmap?.get(x.i);if(mm)r.push(mxCap(mm));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -1462,11 +1559,11 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c]));
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)]));
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -1686,6 +1783,7 @@ function makeWorkingSample(){
       response:{status,statusText:'',httpVersion:'h2',headers:mime?[{name:'content-type',value:mime}]:[],cookies:[],content:{size,mimeType:mime},redirectURL:'',headersSize:-1,bodySize:size,_transferSize:size},
       cache:{},timings:{blocked:2,dns:-1,connect:-1,ssl:-1,send:1,wait:w,receive:time-3-w},serverIPAddress:o.ip||'104.18.22.61',_resourceType:o.rt||'fetch'}};
   const A='https://app.acmecloud.io',P='https://api.acmecloud.io/v2',O=P+'/orgs/org_northwind',J='application/json';
+  const rd=(e,loc)=>{e.response.redirectURL=loc;e.response.headers.push({name:'location',value:loc});return e};
   const E=[
     mk('GET',A+'/dashboard',200,'text/html',18432,214,{rt:'document',gap:0}),
     mk('GET',A+'/static/js/main.4f2a91.js',200,'application/javascript',1908520,396,{rt:'script'}),
@@ -1712,6 +1810,8 @@ function makeWorkingSample(){
     mk('GET','https://embed.chartwell-bi.com/api/v1/dashboards/weekly-usage/data',200,J,14200,162,{ip:'34.120.81.17'}),
     mk('POST','https://api.acmecloud.io/graphql',200,J,1840,196,{gap:30}),
     mk('GET',O+'/integrations/slack',200,J,131,84,{gap:40}),
+    rd(mk('GET',A+'/integrations/icons/slack.png',301,'text/html',0,29,{rt:'image',gap:0}),'http://static.acmecloud.io/integrations/slack.png'),
+    mk('GET','http://static.acmecloud.io/integrations/slack.png',200,'image/png',4210,40,{rt:'image',gap:0,ip:'104.18.26.7'}),
     mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,236,{rt:'script',ip:'93.184.216.34'}),
     mk('GET',A+'/reports/weekly',200,'text/html',15360,188,{rt:'document',gap:900}),
     mk('GET',P+'/notifications/unread?_=1795022254203',200,J,58,61,{gap:30000}),
@@ -1804,6 +1904,11 @@ function makeSample(){
     ini(mk('POST','https://api.acmecloud.io/graphql',200,'application/json',236,{wait:212,recv:2},{rt:'fetch',gap:30,reqH:tp('b7d9f1a3c5e7092b4d6f8a0c2e4b6d8f','2b4d6f8a0c1e3b5d'),resH:{'x-request-id':'req_7Hc2Q2nGs'},post:'{"operationName":"OrgUsage","variables":{"org":"org_northwind"},"query":"query OrgUsage($org: ID!) { org(id: $org) { name usage { seats storageGb } } }"}',body:'{"data":{"org":{"name":"Northwind","usage":null}},"errors":[{"message":"Cannot return null for non-nullable field Usage.seats.","path":["org","usage","seats"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('gqlQuery',MAIN,452,11),fr('loadOrgUsage',MAIN,1902,9)],parent:{description:'await',callFrames:[fr('UsageCard',MAIN,2733,6)]}}}),
     ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/invites',200,'application/json',124,{wait:156,recv:1},{rt:'fetch',gap:420,reqH:{'content-type':'application/json'},resH:{'x-request-id':'req_7Hc2Q9wEx'},post:'{"email":"sam@northwind.co","role":"member"}',body:'{"success":false,"code":"seat_limit_reached","message":"Seat limit reached (25 of 25). Upgrade the plan or remove a member."}'}),api('sendInvite',1755,'onInviteSubmit',2702)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/integrations/slack',200,'application/json',131,{wait:88,recv:1},{rt:'fetch',gap:40,resH:{'x-request-id':'req_7Hc2R0kTb'},body:'{"connected":true,"error":{"code":"token_revoked","message":"The Slack token was revoked by a workspace admin."}}'}),api('loadSlackStatus',1830,'IntegrationsPanel',2790)),
+    // The Slack card's icon is asked for over https, but the app sits behind a load balancer that ends TLS and passes requests
+    // on over http, so the app builds the redirect to the static host from the http it sees. The icon loads over plain http
+    // and the page loses its padlock: mixed content, along with the legacy badge script below.
+    mk('GET','https://app.acmecloud.io/integrations/icons/slack.png',301,'text/html',0,{wait:27,recv:1},{rt:'image',st:'Moved Permanently',gap:0,auth:'',loc:'http://static.acmecloud.io/integrations/slack.png',resH:{'cache-control':'public, max-age=3600'}}),
+    mk('GET','http://static.acmecloud.io/integrations/slack.png',200,'image/png',4210,{wait:36,recv:2},{rt:'image',st:'OK',gap:0,auth:'',dns:21,conn:26,ip:'104.18.26.7',resH:{'cache-control':'public, max-age=86400'}}),
     // Saving org settings: the API's preflight doesn't allow PATCH or the custom client header, so the browser blocks the call.
     ini(mk('OPTIONS','https://api.acmecloud.io/v2/orgs/org_northwind/settings',204,'',0,{wait:34,recv:1},{rt:'preflight',st:'No Content',gap:700,reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'PATCH','access-control-request-headers':'authorization,content-type,x-acme-client'},resH:{'access-control-allow-origin':'https://app.acmecloud.io','access-control-allow-methods':'GET, POST, PUT, DELETE','access-control-allow-headers':'authorization, content-type','access-control-max-age':'600',vary:'Origin'}}),pre('https://api.acmecloud.io/v2/orgs/org_northwind/settings')),
     ini(mk('PATCH','https://api.acmecloud.io/v2/orgs/org_northwind/settings',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:6,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'application/json','x-acme-client':'web/4.12.0'},post:'{"name":"Northwind","default_role":"member","sso":{"enforce":true,"provider":"okta","client_id":"0oa8f2northwind","client_secret":"nw_okta_cs_7Rk2Pq9Xv4Lm1Zt8"}}'}),api('saveSettings',1586,'onSettingsSubmit',2580)),
@@ -1843,7 +1948,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
