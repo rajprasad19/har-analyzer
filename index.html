@@ -146,6 +146,8 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .chain.info{border-left-color:var(--info)}
 .ck>b{overflow-wrap:anywhere}
 .mx>b{overflow-wrap:anywhere}
+.dp>b{overflow-wrap:anywhere}
+@media (max-width:600px){.dp .hop .u small{display:none}}
 @media (max-width:600px){.ck .hop .u small{display:none}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
@@ -269,7 +271,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -301,7 +303,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -318,6 +320,7 @@ function analyze(){
   if(s5.length)F.push(['bad',`${s5.length} server error${s5.length>1?'s':''} (5xx)`,`The server failed to handle these requests (${by(s5)}). That points to the backend, not the customer's browser. Escalate to engineering with the timestamps and request IDs.`]);
   if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()+(mx0?` ${mx0===s0.length?(s0.length>1?'All of them were':'It was'):mx0+' of them '+(mx0>1?'were':'was')} plain http:// on an https page, so the browser blocked ${mx0>1?'them':'it'} as mixed content. See Mixed content.`:'')]);
   if(cf.length){const c=cf[0],b=c.blocked!==null?entries[c.blocked]:null;F.push(['bad',`${cf.length} CORS preflight failure${cf.length>1?'s':''}`,`The preflight for ${c.reqM||'the request'} ${shortU(c.x.url)} from ${c.origin||'an unknown origin'} failed: ${c.probs.map(p=>p.short).join('; ')}. ${b&&b.status===0?`The browser then blocked the ${b.method} (status 0).`:b?`The ${b.method} that followed got ${b.status}.`:`The ${c.reqM||'real request'} was never sent.`} The API needs to ${c.need}.${cf.length>1?` ${cf.length-1} more below.`:''} The exact headers to return are listed under CORS preflights.`])}
+  const dp=depInfo(),dpF=dp.groups.length?depFinding(dp):null;if(dpF&&dpF[0]==='bad')F.push(dpF);
   const hid=hiddenErrors();
   if(hid.length){const h=hid[0],st=[...new Set(hid.map(y=>y.x.status))].join('/'),gq=hid.some(y=>y.gql);F.push(['bad',`${hid.length} error${hid.length>1?'s':''} hidden inside ${st} response${hid.length>1?'s':''}`,`${hid.length>1?'These requests':'This request'} returned ${st}, so ${hid.length>1?'they don\'t':'it doesn\'t'} count as failed, but the JSON body says something went wrong. First: ${h.x.method} ${shortU(h.x.url)}${h.op?' ('+h.op+')':''}: "${clip(h.items[0].msg,140).replace(/[.!]+$/,'')}". This is often the real bug behind "the page loads but my data never shows up" or a button that silently does nothing. Escalate with the endpoint${gq?', the GraphQL operation':''} and the error message, not the status code.${hid.length>1?` ${hid.length-1} more below.`:''}`])}
   if(lv.failed.length){const f=lv.failed[0],n=lv.failed.length,ws=lv.failed.every(c=>c.kind==='ws'),sse=lv.failed.every(c=>c.kind==='sse'),lbl=ws?'WebSocket connection':sse?'event stream':'live connection';
@@ -383,9 +386,10 @@ function analyze(){
   if(mx.pageHttp.length||mx.onHttp.length){const p=mx.pageHttp[0]?.url||mx.onHttp[0].page,o=mx.onHttp.length;
     F.push(['warn',`Page loaded over plain http`,`${p.split('?')[0]} itself loaded over http://, so the address bar says "Not secure" for everything on it, Secure cookies can't be set, and anyone on the network can read or change the traffic.${o?` ${o} more request${o>1?'s':''} on it also went over http.`:''} Check that the site redirects http to https (and sends HSTS), and that links and bookmarks use https.`])}
   if(mx.other.length){const o=mx.other.length;F.push(['warn','Insecure http:// requests',`${o} request${o>1?'s':''} over plain HTTP. The HAR doesn't show the page ${o>1?'they':'it'} came from. If that page is https, browsers block scripts and API calls like ${o>1?'these':'this'} as mixed content.`])}
+  if(dpF&&dpF[0]!=='bad')F.push(dpF);
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx};A.tr=traceRows(A);return A;
+  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -736,6 +740,96 @@ function mxHTML(m){
   return `<div class="chain ${bad?'bad':'warn'} mx"><b>${head}</b><span class="why">${why}</span>
   <ul class="probs"><li><span class="pill ${bad?'bad':'warn'}">${bad?'✕':'!'}</span><span>${esc(mxWhy(m))}</span></li><li><span class="pill info">fix</span><span>${esc(mxFix(m))}</span></li></ul>
   <ol class="hops">${hops}</ol></div>`;
+}
+
+// Deprecated and sunset APIs: responses whose headers say the endpoint is going away. Deprecation (RFC 9745's "@<epoch
+// seconds>", or the older draft's HTTP-date or "true"), Sunset (RFC 8594: the HTTP-date it stops working), Warning: 299
+// (the "persistent warning" code API gateways and Kubernetes use for deprecation notices) and vendor headers named like
+// X-API-Warn, X-API-Deprecated or X-Deprecation-Notice. Link headers give the replacement (rel="successor-version" or
+// "latest-version") and the notice (rel="deprecation" or "sunset"). Calls are grouped by method, host and path, query
+// ignored. A sunset is checked against the moment each call went out and against today, since a HAR is often read days
+// after it was captured. Doesn't depend on any threshold.
+const DEP_SOON=30*86400,DEP_ORD={past:0,soon:1,later:2,dep:3,warn:4};
+function depDate(v){v=String(v||'').trim();const m=v.match(/^@(-?\d+(?:\.\d+)?)$/);if(m)return +m[1];if(/^\d{9,10}$/.test(v))return +v;
+  if(!/[a-z]{3}|\d{4}-\d\d-\d\d/i.test(v))return null;const t=Date.parse(v);return isNaN(t)?null:t/1000}
+function depDay(s){const d=new Date(s*1000);if(isNaN(d))return String(s);const iso=d.toISOString();return iso.slice(0,10)+(/T00:00:00/.test(iso)?'':' '+iso.slice(11,16)+' UTC')}
+function depWarn(v){const r=[],re=/(?:^|,)\s*299\s+\S+\s+"((?:[^"\\]|\\.)*)"/g;let m;while((m=re.exec(String(v||''))))r.push(m[1].replace(/\\(.)/g,'$1'));return r}
+function depLinks(list,url){const out={succ:'',doc:''};
+  (list||[]).filter(h=>String(h?.name??'').toLowerCase()==='link').forEach(h=>{const re=/<([^>]*)>([^<]*)/g;let m;
+    while((m=re.exec(String(h.value??'')))){const rel=((m[2].match(/;\s*rel\s*=\s*"?([^";,]+)"?/i)||[])[1]||'').toLowerCase().split(/\s+/),u=normU(m[1].trim(),url)||m[1].trim();
+      if(!/^https?:\/\//i.test(u))continue;
+      if(!out.succ&&(rel.includes('successor-version')||rel.includes('latest-version')))out.succ=u;
+      if(!out.doc&&(rel.includes('deprecation')||rel.includes('sunset')))out.doc=u}});
+  return out}
+function depOf(x){
+  const H=x.e.response?.headers||[],r={dep:false,depAt:null,sun:null,sunRaw:'',warn:[],hdrs:[]};
+  H.forEach(h=>{const n=String(h?.name??'').toLowerCase(),v=String(h?.value??'').trim();if(!v)return;
+    if(n==='deprecation'){if(/^(false|\?0)$/i.test(v))return;r.dep=true;if(r.depAt===null)r.depAt=depDate(v);r.hdrs.push(['Deprecation',v])}
+    else if(n==='sunset'){const d=depDate(v);if(r.sun===null){r.sun=d;r.sunRaw=v}r.hdrs.push(['Sunset',v])}
+    else if(n==='warning'){const w=depWarn(v);if(w.length){r.warn.push(...w);r.hdrs.push(['Warning',v])}}
+    else if(/^x-.*(deprecat|sunset|api-warn)|^api-deprecat/.test(n)){if(/^(false|0|no|\?0)$/i.test(v))return;const d=depDate(v);
+      if(d!==null&&/sunset/.test(n)){if(r.sun===null){r.sun=d;r.sunRaw=v}}
+      else if(d!==null){r.dep=true;if(r.depAt===null)r.depAt=d}
+      else if(/^(true|1|yes|\?1)$/i.test(v))r.dep=true;else r.warn.push(v);
+      r.hdrs.push([String(h.name),v])}});
+  if(!r.hdrs.length)return null;
+  const lk=depLinks(H,x.url);if(lk.succ||lk.doc)H.forEach(h=>{if(String(h?.name??'').toLowerCase()==='link')r.hdrs.push(['Link',String(h.value??'')])});
+  return Object.assign(r,lk);
+}
+function depInfo(){
+  if(depMemo)return depMemo;
+  const m=new Map(),now=Date.now()/1000,byI=new Map();
+  entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i).forEach(x=>{const d=depOf(x);if(!d)return;
+    const method=String(x.method||'').toUpperCase(),ep=x.host?x.host+x.path.split('?')[0]:String(x.url).split('?')[0],k=method+' '+ep;
+    let g=m.get(k);if(!g)m.set(k,g={k,method,ep,xs:[],ds:[]});g.xs.push(x);g.ds.push(d)});
+  const groups=[...m.values()].map(g=>{const ds=g.ds,first=f=>ds.map(d=>d[f]).find(v=>v!==null&&v!=='')??null;
+    const suns=ds.filter(d=>d.sun!==null),sd=suns.sort((p,q)=>p.sun-q.sun)[0]||null,deps=ds.map(d=>d.depAt).filter(v=>v!==null);
+    const last=g.xs[g.xs.length-1],t=Date.parse(last.e.startedDateTime),sent=isNaN(t)?null:t/1000;
+    const sun=sd?sd.sun:null,dep=ds.some(d=>d.dep),depAt=deps.length?Math.min(...deps):null;
+    const st=sun!==null?(sent!==null&&sun<=sent?'past':sent!==null&&sun-sent<=DEP_SOON?'soon':'later'):dep?'dep':'warn';
+    const warn=[...new Set(ds.flatMap(d=>d.warn))],hdrs=[...new Map(ds.flatMap(d=>d.hdrs).map(h=>[h[0].toLowerCase()+':'+h[1],h])).values()];
+    return Object.assign(g,{sun,sunRaw:sun===null?first('sunRaw')||'':sd.sunRaw,dep,depAt,sent,st,nowPast:sun!==null&&sun<=now&&st!=='past',
+      warn,hdrs,succ:first('succ')||'',doc:first('doc')||'',fails:g.xs.filter(x=>x.status>=400||x.status===0)})});
+  groups.sort((p,q)=>DEP_ORD[p.st]-DEP_ORD[q.st]||(p.sun??Infinity)-(q.sun??Infinity)||p.xs[0].start-q.xs[0].start);
+  groups.forEach(g=>g.xs.forEach(x=>byI.set(x.i,g)));
+  const sn=groups.filter(g=>g.sun!==null).sort((p,q)=>p.sun-q.sun)[0]||null;
+  return depMemo={groups,byI,soonest:sn,past:groups.filter(g=>g.st==='past')};
+}
+// When the sunset falls relative to the call (and to today), e.g. "12 days after this call, and that date has now passed".
+function depWhen(g){if(g.sun===null)return '';if(g.sent===null)return g.nowPast?'that date has passed':'';
+  return g.st==='past'?`passed ${fmtDur(g.sent-g.sun)} before this call`:`${fmtDur(g.sun-g.sent)} after this call${g.nowPast?', and that date has now passed':''}`}
+// One-line label for the ticket summary and the CSV.
+function depShort(g){const p=[];
+  if(g.dep)p.push(g.depAt!==null?(g.sent!==null&&g.depAt>g.sent?'deprecated from ':'deprecated since ')+depDay(g.depAt):'deprecated');
+  if(g.sun!==null)p.push('sunset '+depDay(g.sun)+(depWhen(g)?' ('+depWhen(g)+')':''));
+  if(!p.length)p.push('warning from the server: "'+clip(g.warn[0]||'',120)+'"');
+  return p.join(', ')}
+function depFinding(d){
+  const G=d.groups,n=G.length,g=d.past[0]||d.soonest||G[0],c=g.xs.length,sn=d.soonest,fs=g.fails;
+  const lvl=d.past.length?'bad':G.some(y=>y.st==='soon'||y.nowPast)?'warn':'info';
+  const what=g.dep?(g.depAt!==null?(g.sent!==null&&g.depAt>g.sent?`is deprecated from ${depDay(g.depAt)}`:`has been deprecated since ${depDay(g.depAt)}`):'is marked deprecated'):g.sun!==null?'is scheduled to be switched off':`got a warning from the server: "${clip(g.warn[0]||'',140)}"`;
+  let when='';
+  if(g.st==='past')when=` Its sunset date, ${depDay(g.sun)}, had already passed when the call went out${fs.length?`, so the ${[...new Set(fs.map(x=>x.status||'ERR'))].join('/')} it got is most likely the planned shutdown, not an outage`:', so it can stop working at any moment'}.`;
+  else if(g.sun!==null)when=` It's switched off on ${depDay(g.sun)}${g.sent!==null?`, ${fmtDur(g.sun-g.sent)} after this HAR was captured`:''}.${g.nowPast?' That date has now passed, so if the customer says it "stopped working" since then, this is the likely reason.':''}`;
+  const repl=g.succ?` The server points to ${shortU(g.succ)} as the replacement.`:g.doc?` The notice is at ${shortU(g.doc)}.`:'';
+  return [lvl,`${n} deprecated API endpoint${n>1?'s':''}${sn?`, soonest sunset ${depDay(sn.sun)}`:''}`,
+    `${d.past.length?'':'First: '}${g.method} ${g.ep}${c>1?` (called ${c} times)`:''} ${what}.${when}${repl} When an API version is switched off it usually starts answering 410 Gone or 404, which looks like an outage but is a planned change. Check whether the customer's integration, SDK or our own app still calls the old version before escalating it as a bug.${n>1?` ${n-1} more under Deprecated APIs.`:' Details under Deprecated APIs.'}`];
+}
+function depHTML(g){
+  const cls=g.st==='past'?'bad':g.st==='soon'||g.nowPast?'warn':'info',pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',P=[];
+  if(g.dep)P.push(['warn','deprecated',g.depAt!==null?(g.sent!==null&&g.depAt>g.sent?'Deprecated from ':'Deprecated since ')+depDay(g.depAt):'Marked deprecated, with no date']);
+  if(g.sun!==null)P.push([cls==='info'?'warn':cls,'sunset',depDay(g.sun)+(depWhen(g)?', '+depWhen(g):'')]);
+  else if(g.sunRaw)P.push(['warn','sunset',`The Sunset header "${clip(g.sunRaw,80)}" isn't a date`]);
+  g.warn.slice(0,3).forEach(w=>P.push(['warn','warning',clip(w,240)]));
+  if(g.succ)P.push(['info','use instead',g.succ]);
+  if(g.doc)P.push(['info','notice',g.doc]);
+  const head=g.st==='past'?'Called after its sunset':g.nowPast?'Sunset date has passed':g.st==='soon'?'Sunset within 30 days':g.sun!==null?'Deprecated, sunset scheduled':g.dep?'Deprecated':'Server warning';
+  const why=g.fails.length&&g.st==='past'?'Failed after the date the server said it would be switched off.':g.nowPast?'The sunset date has passed since this HAR was captured.':g.st==='warn'?'The server sent a warning with the response.':'Still works, but the server says it\'s going away.';
+  const hop=x=>`<li class="hop" data-i="${x.i}" tabindex="0" title="${esc(x.url)}"><span class="arr">↳</span><span class="pill ${pc(x.status)}">${x.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(x.method)}</b> <small>${esc(x.host)}</small> ${esc(x.path)}</span></li>`;
+  return `<div class="chain ${cls} dp"><b>${head} · ${esc(g.method)} ${esc(g.ep)}</b><span class="why">${esc(why)}${g.xs.length>1?` Called ${g.xs.length} times.`:''}</span>
+  <ul class="probs">${P.map(([k,l,t])=>`<li><span class="pill ${k}">${esc(l)}</span><span>${esc(t)}</span></li>`).join('')}</ul>
+  <ol class="hops">${g.xs.slice(0,4).map(hop).join('')}${g.xs.length>4?`<li class="hop ghost"><span class="arr">…</span><span class="u">${g.xs.length-4} more</span></li>`:''}</ol>
+  <span class="lbl">Response headers</span><pre class="out">${esc(g.hdrs.slice(0,6).map(([n,v])=>n+': '+clip(v,300)).join('\n'))}</pre></div>`;
 }
 
 // Tokens: every Authorization: Bearer header holding a JWT is decoded (header and claims only; the signature is never
@@ -1308,6 +1402,8 @@ function render(){
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
   ${a.mx.items.length?(()=>{const v=a.mx,parts=[v.active.length?v.active.length+' active':'',v.down.length?v.down.length+' https → http':'',v.passive.length?v.passive.length+' passive':''].filter(Boolean);
     return `<h3 class="sec">Mixed content · ${parts.join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(mxHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every http:// or ws:// request made from an https page, and every https response that redirected down to http. Active content (scripts, API calls, iframes, stylesheets, fonts, sockets) is blocked outright; images, audio and video only cost the padlock. localhost counts as secure, as it does in browsers. Click a request to see its headers and timing.${v.items.length>8?` Showing 8 of ${v.items.length}.`:''}</p>`})():''}
+  ${a.dp.groups.length?(()=>{const v=a.dp,c=f=>v.groups.filter(f).length,np=c(g=>g.nowPast),sn=c(g=>g.st==='soon'&&!g.nowPast),parts=[v.past.length?v.past.length+' called after sunset':'',np?np+' sunset since passed':'',sn?sn+' sunset within 30 days':''].filter(Boolean);
+    return `<h3 class="sec">Deprecated APIs · ${v.groups.length} endpoint${v.groups.length>1?'s':''}${parts.length?' · '+parts.join(', '):''}${v.soonest?' · soonest sunset '+depDay(v.soonest.sun):''}</h3><div class="chains">${v.groups.slice(0,8).map(depHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Read from the Deprecation, Sunset, Warning: 299 and X-API-Warn-style response headers, with the replacement and the notice from Link rel="successor-version" and rel="deprecation". Sunset dates are compared with when each call went out and with today. Click a request to see its headers and timing.${v.groups.length>8?` Showing 8 of ${v.groups.length}.`:''}</p>`})():''}
   ${a.jw.tokens.length?(()=>{const w=a.jw.tokens,c=t=>w.filter(k=>k.worst===t).length,parts=[c('expired')?c('expired')+' expired':'',c('early')?c('early')+' not valid yet':'',c('expiring')?c('expiring')+' expiring':''].filter(Boolean);
     return `<h3 class="sec">Tokens (JWT) · ${parts.join(', ')||'all valid'} · ${w.length} decoded</h3><div class="chains">${w.slice(0,8).map(jwtHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Decoded from ${a.jw.bearer} Authorization: Bearer header${a.jw.bearer>1?'s':''}. Only the header and claims are read: the token and its signature are never shown, and the signature isn't verified. Times are by the customer's clock, when each request started.${a.jw.opaque?` ${a.jw.opaque} carried an opaque or encrypted token that can't be decoded.`:''}${w.length>8?` Showing 8 of ${w.length}.`:''}</p>`})():''}
   ${a.lv.groups.length?(()=>{const v=a.lv,parts=[v.failed.length?v.failed.length+' failed':'',v.flap.length?v.flap.length+' reconnecting':''].filter(Boolean);
@@ -1366,11 +1462,11 @@ function drawRows(){
 
 function detail(x){
   const e=x.e,t=e.timings||{},tot=Object.keys(TCOL).reduce((s,k)=>s+Math.max(0,t[k]||0),0)||1;
-  const H=(list,rq)=>(list||[]).length?`<dl class="kv">${list.map(h=>`<dt>${esc(h.name)}</dt><dd>${/^(cookie|set-cookie|authorization)$/i.test(h.name)?'<span class="pill warn">redacted</span>'+(rq&&/^authorization$/i.test(h.name)?jwtTag(x):''):esc(h.value)}</dd>`).join('')}</dl>`:'<span class="note">None captured</span>';
+  const H=(list,rq)=>(list=(Array.isArray(list)?list:[]).filter(h=>h&&typeof h==='object')).length?`<dl class="kv">${list.map(h=>`<dt>${esc(h.name)}</dt><dd>${/^(cookie|set-cookie|authorization)$/i.test(h.name)?'<span class="pill warn">redacted</span>'+(rq&&/^authorization$/i.test(h.name)?jwtTag(x):''):esc(h.value)}</dd>`).join('')}</dl>`:'<span class="note">None captured</span>';
   const body=e.response?.content?.text,ini=initDetail(x);
   $('#detailPanel').style.display='';
   $('#detail').innerHTML=`<div class="grid" style="grid-template-columns:1fr 1fr">
-  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
+  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
   ${ini.stack}
@@ -1526,6 +1622,7 @@ function summary(){
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
   if(a.mx.items.length){const SU=u=>red?shortU(u):u;L.push('','**Mixed content (http on an https page)**');a.mx.items.slice(0,8).forEach(m=>L.push(`- ${mxCap(mxShort(m))}: \`${m.x.status||'ERR'} ${m.x.method} ${U(m.x)}\`${m.kind==='down'?' → `'+SU(m.to)+'`':''}${m.page?' on `'+SU(m.page)+'`':''}`));if(a.mx.items.length>8)L.push(`- …and ${a.mx.items.length-8} more`)}
+  if(a.dp.groups.length){const SU=u=>red?shortU(u):u;L.push('','**Deprecated or sunset APIs**');a.dp.groups.slice(0,8).forEach(g=>L.push(`- \`${g.method} ${g.ep}\`${g.xs.length>1?' ×'+g.xs.length:''} (${[...new Set(g.xs.map(x=>x.status||'ERR'))].join('/')}): ${depShort(g)}${g.dep&&g.warn.length?'. Warning: "'+clip(g.warn[0],160)+'"':''}${g.succ?'. Use instead: `'+SU(g.succ)+'`':''}${g.doc?'. Notice: `'+SU(g.doc)+'`':''}`));if(a.dp.groups.length>8)L.push(`- …and ${a.dp.groups.length-8} more`)}
   if(a.jw.bad.length){L.push('','**Expired or expiring tokens (JWT)**');a.jw.bad.slice(0,8).forEach(u=>{const k=u.k;L.push(`- \`${u.x.status||'ERR'} ${u.x.method} ${U(u.x)}\` at ${u.x.e.startedDateTime}: ${jwtState(u)}. Issuer ${k.iss||'none'}, audience ${k.aud||'none'}${k.exp!==null?', exp '+fmtUTC(k.exp):''}${u.st==='expired'?(k.stale?'. A newer token was already in use':k.fresh?'. Refreshed '+fmtDur(k.fresh.sec-u.sec)+' later':'. Never refreshed in this HAR'):''}`)});if(a.jw.bad.length>8)L.push(`- …and ${a.jw.bad.length-8} more`)}
   const lvG=a.lv.groups.filter(g=>g.fails.length||g.flap);
   if(lvG.length){L.push('','**WebSocket and SSE connections**');lvG.slice(0,5).forEach(g=>{const f=g.fails[0];L.push(`- \`${g.kind==='ws'?'WebSocket':'SSE'} ${red?g.ep:g.cs[0].x.url}\`: ${g.n} connection${g.n>1?'s':''}${f?`, ${g.fails.length} failed (${liveWhy(f).s}) at ${f.x.e.startedDateTime}`:''}${g.flap?`, reconnected ${g.n-1} times in ${fmtMs(g.span)}${g.med!==null?', open ~'+fmtMs(g.med)+' each':''}${g.dropped?', '+g.dropped+(g.kind==='ws'?' cut with no close frame':' ended and reopened'):''}`:''}`)});if(lvG.length>5)L.push(`- …and ${lvG.length-5} more`)}
@@ -1542,7 +1639,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':'')+(blockedBy(x)?'; Blocked by '+BLK[blockedBy(x)]+' (ERR_BLOCKED_BY_'+blockedBy(x)+')':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
@@ -1551,6 +1648,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap){
   const ju=jmap?.get(x.i);if(ju)r.push(ju.st==='expired'?'Expired token (JWT expired '+fmtDur(ju.by)+' before the request)':ju.st==='early'?'Token not valid yet (JWT nbf '+fmtDur(ju.by)+' later)':'Token about to expire (JWT had '+fmtDur(ju.by)+' left)');
   const lc=lmap?.get(x.i);if(lc)r.push((lc.kind==='ws'?'WebSocket never opened: ':'Event stream never opened: ')+liveWhy(lc).s);
   const mm=mmap?.get(x.i);if(mm)r.push(mxCap(mm));
+  const dg=dmap?.get(x.i);if(dg)r.push('Deprecated API: '+depShort(dg));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -1559,11 +1657,11 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)]));
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI;
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs)])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -1849,6 +1947,9 @@ function makeSample(){
   const ini=(e,it)=>{e._initiator=it;return e},parser=(url,lineNumber)=>({type:'parser',url,lineNumber,columnNumber:4});
   const api=(fn,line,from,fline)=>({type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr(fn,MAIN,line,9)],...(from?{parent:{description:'await',callFrames:[fr(from,MAIN,fline,6),fr('commitHookEffectListMount',VEND,8811,21)]}}:{})}});
   const pre=url=>({type:'preflight',url});
+  // The members list is still on the v2 endpoint, which the API deprecated on 1 Oct 2026 and switches off on 30 Nov, 12 days
+  // after this capture. The chart vendor's v1 embed API sends a Warning: 299 that it's going away too.
+  const memDep={deprecation:'@1790812800',sunset:'Mon, 30 Nov 2026 00:00:00 GMT',link:'<https://api.acmecloud.io/v3/orgs/org_northwind/members>; rel="successor-version", <https://developer.acmecloud.io/changelog/2026-10-members-v3>; rel="deprecation"; type="text/html"'};
   // Responses that never touched the network, the way Chrome records them: nothing on the wire, plus _fromCache for the
   // memory or disk cache, or _fetchedViaServiceWorker and its source for a service worker. They start alongside the request
   // before them (gap 0), so the rest of the timeline doesn't move.
@@ -1883,8 +1984,8 @@ function makeSample(){
     ini(via(mk('GET','https://api.acmecloud.io/v2/config',200,'application/json',66,{wait:2,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'private, max-age=3600',date:'Wed, 18 Nov 2026 16:55:05 GMT'},body:'{"apiVersion":"2026-10-01","maintenance":false,"supportChat":true}'}),{},'disk'),api('loadConfig',152)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),api('loadInvoices',1287,'BillingSummary',2398)),
     ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json','accept-encoding':'gzip, deflate, br, zstd',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')},post:'{"format":"csv","dataset":"members","columns":["email","role","seats","last_active"],"notify":"dana@northwind.co"}'}),api('startExport',1640,'onExportClick',2511)),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp'}}),api('loadMembers',1702,'MembersTable',2644)),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,reqH:tp('2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c','5e7a9c1b3d5f7a9c'),resH:{'x-request-id':'req_7Hc2M4bLq'}}),api('loadMembers',1702,'MembersTable',2644)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,reqH:tp('2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c','5e7a9c1b3d5f7a9c'),resH:{'x-request-id':'req_7Hc2M4bLq',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
     ini(mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),parser(PG,212)),
     // The customer's ad blocker stops the analytics call before it leaves the browser.
     ini(mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:'',err:'net::ERR_BLOCKED_BY_CLIENT',reqH:{'x-api-key':'tpa_live_8c41f9e2b7d05a63','content-type':'application/x-www-form-urlencoded'},post:'event=page_view&page=%2Fdashboard&org=org_northwind&anon_id=a_51c0e9',postMime:'application/x-www-form-urlencoded',params:[{name:'event',value:'page_view'},{name:'page',value:'/dashboard'},{name:'org',value:'org_northwind'},{name:'anon_id',value:'a_51c0e9'}]}),{type:'script',stack:{callFrames:[fr('sendEvent',VEND,20431,12),fr('track',VEND,20388,5),fr('trackPageView',MAIN,77,3)]}}),
@@ -1898,7 +1999,7 @@ function makeSample(){
     ini(mk('GET','https://app.acmecloud.io/static/js/chunk-reports.11ab.js',200,'application/javascript',96420,{wait:41,recv:28},{rt:'script',enc:'br',wire:24870,resH:{'cache-control':'public, max-age=31536000, immutable'}}),{type:'script',stack:{callFrames:[fr('loadRoute',MAIN,310,22)]}}),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/reports/weekly',200,'application/json',3120,{wait:1180,recv:6},{rt:'fetch',enc:'gzip',wire:1020,reqH:tp('8c3e5a7b9d1f2a4c6e8b0d2f4a6c8e0b','7a9c1e3b5d7f9a2c'),resH:{'x-request-id':'req_7Hc2P8kRr'}}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('loadWeeklyReport',REPJS,41,9)],parent:{description:'await',callFrames:[fr('WeeklyReport',REPJS,64,6)]}}}),
     // The embedded weekly-usage chart calls the analytics vendor with its stale 10-minute token and gets 401.
-    ini(mk('GET','https://embed.chartwell-bi.com/api/v1/dashboards/weekly-usage/data',401,'application/json',118,{wait:84,recv:1},{rt:'fetch',gap:30,dns:18,conn:24,ssl:32,ip:'34.120.81.17',st:'Unauthorized',auth:embTok,resH:{'www-authenticate':'Bearer realm="chartwell", error="invalid_token", error_description="The access token expired"','x-request-id':'cw_8b31f0e2','cf-ray':'8e4f2b1c9a7d3e21-SEA'},body:'{"error":"token_expired","message":"Embed token expired. Mint a new one with POST /api/v1/embed/token."}'}),{type:'script',stack:{callFrames:[fr('fetchData','https://embed.chartwell-bi.com/sdk/v3/embed.min.js',0,18342),fr('render','https://embed.chartwell-bi.com/sdk/v3/embed.min.js',0,21907)],parent:{description:'await',callFrames:[fr('mountWeeklyChart',REPJS,87,8),fr('WeeklyReport',REPJS,70,6)]}}}),
+    ini(mk('GET','https://embed.chartwell-bi.com/api/v1/dashboards/weekly-usage/data',401,'application/json',118,{wait:84,recv:1},{rt:'fetch',gap:30,dns:18,conn:24,ssl:32,ip:'34.120.81.17',st:'Unauthorized',auth:embTok,resH:{'www-authenticate':'Bearer realm="chartwell", error="invalid_token", error_description="The access token expired"','x-request-id':'cw_8b31f0e2','cf-ray':'8e4f2b1c9a7d3e21-SEA',warning:'299 chartwell-bi.com "Embed API v1 is deprecated and will be removed on 2027-01-31. Move to /api/v2/dashboards."'},body:'{"error":"token_expired","message":"Embed token expired. Mint a new one with POST /api/v1/embed/token."}'}),{type:'script',stack:{callFrames:[fr('fetchData','https://embed.chartwell-bi.com/sdk/v3/embed.min.js',0,18342),fr('render','https://embed.chartwell-bi.com/sdk/v3/embed.min.js',0,21907)],parent:{description:'await',callFrames:[fr('mountWeeklyChart',REPJS,87,8),fr('WeeklyReport',REPJS,70,6)]}}}),
     // Three calls that look green in DevTools but failed: a GraphQL resolver error, an invite rejected with success:false,
     // and an integration status that returns 200 with an error object.
     ini(mk('POST','https://api.acmecloud.io/graphql',200,'application/json',236,{wait:212,recv:2},{rt:'fetch',gap:30,reqH:tp('b7d9f1a3c5e7092b4d6f8a0c2e4b6d8f','2b4d6f8a0c1e3b5d'),resH:{'x-request-id':'req_7Hc2Q2nGs'},post:'{"operationName":"OrgUsage","variables":{"org":"org_northwind"},"query":"query OrgUsage($org: ID!) { org(id: $org) { name usage { seats storageGb } } }"}',body:'{"data":{"org":{"name":"Northwind","usage":null}},"errors":[{"message":"Cannot return null for non-nullable field Usage.seats.","path":["org","usage","seats"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('gqlQuery',MAIN,452,11),fr('loadOrgUsage',MAIN,1902,9)],parent:{description:'await',callFrames:[fr('UsageCard',MAIN,2733,6)]}}}),
@@ -1948,7 +2049,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
