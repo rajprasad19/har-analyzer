@@ -271,7 +271,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -303,7 +303,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;skewMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -337,7 +337,8 @@ function analyze(){
   if(jx.length){const u=jx[0],k=u.k,st=u.x.status,n=jx.length;
     F.push(['bad',`${n} request${n>1?'s':''} sent with an expired token`,`${u.x.method} ${shortU(u.x.url)} went out at ${fmtUTC(u.sec).slice(11)} with a token${k.iss?' from '+clip(k.iss,80):''}${k.aud?' (audience '+clip(k.aud,60)+')':''} that had expired ${fmtDur(u.by)} earlier${st===401?', and got 401':st>=200&&st<300?', and the API accepted it anyway, so it isn\'t checking exp':st?', and got '+st:''}. ${k.stale?'A newer token for the same audience was already in use, so part of the app is holding on to a stale copy.':k.fresh?`A new token for the same audience shows up ${fmtDur(k.fresh.sec-u.sec)} later, so the app refreshes, just too late.`:'No newer token for that audience shows up later in the HAR, so the app never refreshed it.'} That's the real story behind "I keep getting logged out": the fix is in the app's token refresh, not the customer's account or role.${n>1?` ${n-1} more request${n>2?'s':''} went out with an expired token.`:''} Each token is decoded under Tokens.`])}
   else if(jw.bad.length){const u=jw.bad[0],n=jw.bad.length,early=u.st==='early';
-    F.push(['warn',early?`${n} request${n>1?'s':''} sent with a token that wasn't valid yet`:`${n} request${n>1?'s':''} sent with a token about to expire`,`${u.x.method} ${shortU(u.x.url)}: ${jwtState(u)}. ${early?'The token\'s nbf (not-before) time was still in the future by the customer\'s clock, which usually means their clock is behind or the issuer\'s is ahead. Check the clock first if these calls get 401.':'Apps should refresh a minute or two before exp, so a little clock skew or a slow request doesn\'t turn it into a 401.'} Details under Tokens.`])}
+    F.push(['warn',early?`${n} request${n>1?'s':''} sent with a token that wasn't valid yet`:`${n} request${n>1?'s':''} sent with a token about to expire`,`${u.x.method} ${shortU(u.x.url)}: ${jwtState(u)}. ${early?'The token\'s nbf (not-before) time was still in the future by the customer\'s clock, which usually means their clock is behind or the issuer\'s is ahead. Check the clock first if these calls get 401.'+(skewInfo().flagged?` The customer's clock is ${skewSay(skewInfo().skew)} the servers (see Environment).`:''):'Apps should refresh a minute or two before exp, so a little clock skew or a slow request doesn\'t turn it into a 401.'} Details under Tokens.`])}
+  const sk=skewInfo();if(sk.flagged)F.push(skewFinding(sk,jw));
   const jA=auth.filter(x=>jw.byI.get(x.i)?.st==='expired').length;
   if(auth.length)F.push(['warn',`${auth.length} auth failure${auth.length>1?'s':''} (401/403)`,`The session or token was rejected on ${by(auth)}. Likely an expired session, a missing permission or an SSO misconfiguration. Ask the customer to sign out and back in, then check their role.`+(jA?` ${jA===auth.length?(jA>1?'All of them':'It'):jA+' of them'} carried an expired token (see Tokens), so for ${jA>1?'those':'that one'} it's the app's token refresh, not the session or role.`:'')]);
   const rp=repeatedGroups(),rw=rp.filter(g=>g.warn),rlg=rw.find(g=>g.rl);
@@ -389,7 +390,7 @@ function analyze(){
   if(dpF&&dpF[0]!=='bad')F.push(dpF);
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp};A.tr=traceRows(A);return A;
+  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -876,6 +877,9 @@ function jwtHTML(k){
   let why={expired:()=>n>1?`${n} requests went out after it expired, the first ${fmtDur(k.bad[0].by)} late.`:`Sent ${fmtDur(k.bad[0].by)} after it expired.`,early:()=>`Sent ${fmtDur(k.bad[0].by)} before its nbf (not-before) time. Usually the customer's clock is behind, or the issuer's clock is ahead.`,expiring:()=>`Sent with ${fmtDur(k.bad[0].by)} left, so it can expire in flight or on a server whose clock runs a little ahead. Apps should refresh a minute or two before exp, not at it.`,ok:()=>`Used on ${k.uses.length} request${k.uses.length>1?'s':''}, all while it was valid.${k.exp===null?' It has no exp claim, so it never expires.':last.sec!==null?` It had ${fmtDur(k.exp-last.sec)} left at the last one.`:''}`}[k.worst]();
   if(k.worst==='expired'){if(n401)why+=` ${all(n401)} got 401.`;if(acc)why+=` The API accepted ${acc===n?(n>1?'them':'it'):acc+' of them'} anyway, so it isn't checking exp (or allows a lot of clock leeway).`;
     why+=k.stale?' A newer token for the same audience was already in use, so part of the app is holding on to a stale copy.':k.fresh?` The app got a new one ${fmtDur(k.fresh.sec-k.bad[0].sec)} later, so it refreshes, just too late.`:' No newer token for this audience shows up later, so the app never refreshed it.'}
+  const sk=skewInfo();if(sk.flagged){const by=sk.skew>0?'ahead':'behind',cl=`the customer's clock is ${fmtDur(sk.skew/1000)} ${by}`;
+    if(bad){const u=k.bad[0],v=jwtSrv(u,sk);if(v)why+=v.st==='ok'?` By the servers' clocks it was still valid: ${cl}, and that alone explains it.`:` By the servers' clocks (${cl}) ${{expired:'it had expired '+fmtDur(v.by)+' before the request',early:'it wasn\'t valid for another '+fmtDur(v.by),expiring:'it had '+fmtDur(v.by)+' left'}[v.st]}${v.st===u.st?' too':''}.`}
+    else{const h=k.uses.filter(u=>jwtSrv(u,sk)?.st==='expired').length;if(h)why+=` But by the servers' clocks ${h>1?h+' of these requests':'one of these requests'} went out after it expired: ${cl}, so the app thinks it still has time.`}}
   const kv=[['Issuer',k.iss?`<span class="mono">${esc(k.iss)}</span>`:'<span style="color:var(--dim)">none</span>'],['Audience',k.aud?`<span class="mono">${esc(k.aud)}</span>`:'<span style="color:var(--dim)">none</span>'],
     ['Expires',k.exp===null?'<span style="color:var(--dim)">no exp claim</span>':esc(fmtUTC(k.exp))+(k.iat!==null&&k.exp>k.iat?`<small>lifetime ${fmtDur(k.exp-k.iat)}</small>`:'')],
     ...(k.iat!==null?[['Issued',esc(fmtUTC(k.iat))]]:[]),...(k.nbf!==null?[['Not before',esc(fmtUTC(k.nbf))]]:[]),...(k.azp?[['Client',`<span class="mono">${esc(k.azp)}</span>`]]:[]),...(k.scope?[['Scope',`<span class="mono">${esc(k.scope)}</span>`]]:[]),
@@ -1162,9 +1166,9 @@ function swWhy(c){
     :c.how==='swnet'?'passed through the service worker to the network':'checked with the server, which said the cached copy was still current (304)';
 }
 function swInfo(){
-  if(swMemo)return swMemo;const list=[],byI=new Map();
+  if(swMemo)return swMemo;const list=[],byI=new Map(),sk=skewInfo(),off=sk.flagged?Math.round(sk.skew/1000)*1000:0;
   entries.forEach(x=>{const s=cacheSrc(x);if(!s)return;
-    const H=x.e.response?.headers,dh=Date.parse(hdr(H,'date')),st=Date.parse(x.e.startedDateTime),age=isNaN(dh)||isNaN(st)?null:Math.round((st-dh)/1000);
+    const H=x.e.response?.headers,dh=Date.parse(hdr(H,'date')),st=Date.parse(x.e.startedDateTime)-off,age=isNaN(dh)||isNaN(st)?null:Math.round((st-dh)/1000);
     const c={x,...s,age,cc:hdr(H,'cache-control').trim(),risky:SWRISK.has(s.how)&&(x.type==='api'||x.type==='doc')};list.push(c);byI.set(x.i,c)});
   list.sort((p,q)=>q.risky-p.risky||SWORD[p.how]-SWORD[q.how]||p.x.start-q.x.start||p.x.i-q.x.i);
   return swMemo={list,byI,flagged:list.filter(c=>c.risky)};
@@ -1248,7 +1252,15 @@ function envHTML(v){
   <dt>Exported by</dt><dd>${v.tool?esc(v.tool):v.creator?esc(v.creator):dim('Not recorded')}${v.tool&&v.creator||v.harVer?`<small>${esc([v.tool?v.creator:'',v.harVer?'HAR '+v.harVer:''].filter(Boolean).join(' · '))}</small>`:''}</dd>
   <dt>Page</dt><dd>${v.page?`<span class="mono">${esc(v.page)}</span>`:dim('Not recorded')}${v.ptitle?`<small>“${esc(clip(v.ptitle,120))}”</small>`:''}${v.pages>1?`<small>${v.pages} pages were loaded during the capture.</small>`:''}</dd>
   <dt>Captured</dt><dd>${v.at?esc(v.at)+' · covers '+fmtMs(v.span):dim('No timestamps')}${v.off?`<small>Timestamps carry a ${esc(v.off)} offset, usually the customer's local time zone.</small>`:''}</dd>
+  <dt>Clock</dt><dd>${skewHTML(skewInfo())}</dd>
   <dt>Extensions</dt><dd>${extTxt}</dd></dl></div></div>`;
+}
+function skewHTML(k){
+  if(!k.n)return '<span style="color:var(--dim)">Can\'t tell</span><small>No response from the network carried a Date header to compare the customer\'s clock with.</small>';
+  const src=`Compared with ${k.n} Date header${k.n>1?'s':''} from ${k.agree.length} server${k.agree.length>1?'s':''}, allowing for each request's time on the wire`;
+  const odd=k.odd.map(g=>`<small><span class="mono">${esc(g.host)}</span>'s own clock is ${esc(fmtDur((k.skew-g.est)/1000))} ${k.skew-g.est>0?'ahead of':'behind'} the other servers, so it was left out. Worth telling whoever runs it.</small>`).join('');
+  return k.flagged?`About ${esc(fmtDur(Math.abs(k.skew)/1000))} ${k.skew>0?'ahead':'behind'} <span class="pill ${k.bad?'bad':'warn'}">clock skew</span><small>${src}; ${esc(skewAcc(k))}. By the servers' clocks the capture started at ${esc(k.atS)}, so search logs from then.</small>${odd}`
+    :`In sync with the servers <span class="pill ok">within ${esc(skewWithin(k))}</span><small>${src}.</small>${odd}`;
 }
 function envLines(red){
   const v=envInfo(),U=x=>red?x.host+x.path.split('?')[0]:x.url,L=[];
@@ -1260,7 +1272,59 @@ function envLines(red){
   L.push(`- Extensions: ${v.ext.length?v.ext.map(g=>(g.name||g.id)+' ('+(g.req+g.init)+' request'+(g.req+g.init>1?'s':'')+')').join(', '):'none seen'}`);
   v.blocked.slice(0,5).forEach(x=>L.push(`- Blocked by ${BLK[blockedBy(x)]} (ERR_BLOCKED_BY_${blockedBy(x)}): \`${x.method} ${U(x)}\``));
   if(v.blocked.length>5)L.push(`- …and ${v.blocked.length-5} more blocked`);
+  const k=skewInfo();
+  if(k.n)L.push(k.flagged?`- Clock: about ${skewSay(k.skew)} the servers (${k.n} Date header${k.n>1?'s':''} from ${k.agree.length} host${k.agree.length>1?'s':''}, ${skewAcc(k)}). By server time the capture started at ${k.atS}`
+    :`- Clock: in sync with the servers (within ${skewWithin(k)}, from ${k.n} Date header${k.n>1?'s':''})`);
+  k.odd.forEach(g=>L.push(`- Server clock off: \`${g.host}\` is ${fmtDur((k.skew-g.est)/1000)} ${k.skew-g.est>0?'ahead of':'behind'} the other servers`));
   return L;
+}
+
+// Clock skew: HAR timestamps come from the customer's clock, a response's Date header from the server's. The server stamps
+// Date (to the second) somewhere between the request leaving the browser and the first byte coming back, so each response
+// bounds how far the customer's clock is ahead of that server: from start − Date − 1 s to start + setup + wait − Date.
+// Bounds are intersected per host (the median midpoint if a host's servers disagree). The biggest group of hosts that agree
+// within a minute is taken as the right time; a host more than a minute off from them has its own clock problem and is
+// listed separately. Cached responses (browser cache, service worker, or a CDN copy with Age > 0), extension files and
+// requests with no response are skipped, since their Date is old. 60 s or more is flagged, 5 min or more is an error
+// (Kerberos and most SAML IdPs allow 5 min). Positive skew = the customer's clock is ahead.
+const SKEW_MIN=60e3,SKEW_BAD=300e3;
+function median(a){const b=a.slice().sort((p,q)=>p-q),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2}
+function skewInfo(){
+  if(skewMemo)return skewMemo;const by=new Map();
+  entries.forEach(x=>{const e=x.e,H=e.response?.headers,c=cacheSrc(x);
+    if(!x.status||isExt(x.url)||(c&&c.how!=='reval'&&c.how!=='swnet')||+hdr(H,'age')>0)return;
+    const dv=hdr(H,'date').trim(),D=Date.parse(dv),t=Date.parse(e.startedDateTime);if(!dv||isNaN(D)||isNaN(t))return;
+    const T=e.timings||{},up=['blocked','dns','connect','ssl','send','wait'].reduce((s,k)=>s+(+T[k]>0?+T[k]:0),0);
+    const g=by.get(x.host)||{host:x.host,ws:[]};g.ws.push({lo:t-D-1000,hi:t+up-D});by.set(x.host,g)});
+  const hosts=[...by.values()].map(g=>{const lo=Math.max(...g.ws.map(w=>w.lo)),hi=Math.min(...g.ws.map(w=>w.hi));
+    return Object.assign(g,lo<=hi?{lo,hi,est:(lo+hi)/2}:{lo:null,hi:null,est:median(g.ws.map(w=>(w.lo+w.hi)/2))})});
+  const n=hosts.reduce((s,g)=>s+g.ws.length,0);if(!n)return skewMemo={n:0,agree:[],odd:[],flagged:false};
+  const near=(g,h)=>Math.abs(g.est-h.est)<SKEW_MIN,score=g=>[hosts.filter(h=>near(g,h)).length,hosts.filter(h=>near(g,h)).reduce((s,h)=>s+h.ws.length,0),-Math.abs(g.est)];
+  const pivot=hosts.reduce((b,g)=>{const p=score(g),q=score(b);return p[0]>q[0]||p[0]===q[0]&&(p[1]>q[1]||p[1]===q[1]&&p[2]>q[2])?g:b});
+  const agree=hosts.filter(g=>near(pivot,g)).sort((p,q)=>q.ws.length-p.ws.length||p.host.localeCompare(q.host)),odd=hosts.filter(g=>!near(pivot,g));
+  const tight=agree.filter(g=>g.lo!==null),lo=Math.max(...tight.map(g=>g.lo)),hi=Math.min(...tight.map(g=>g.hi)),fit=tight.length&&lo<=hi;
+  const skew=fit?(lo+hi)/2:median(agree.map(g=>g.est)),pm=fit?(hi-lo)/2:null;
+  const t0=Math.min(...entries.map(x=>Date.parse(x.e.startedDateTime)).filter(v=>!isNaN(v)));
+  return skewMemo={n:agree.reduce((s,g)=>s+g.ws.length,0),agree,odd,skew,pm,flagged:Math.abs(skew)>=SKEW_MIN,bad:Math.abs(skew)>=SKEW_BAD,
+    atS:isFinite(t0)?new Date(t0-skew).toISOString().slice(11,19)+' UTC':'?',atC:isFinite(t0)?new Date(t0).toISOString().slice(11,19)+' UTC':'?'};
+}
+function skewSay(ms){return fmtDur(ms/1000)+(ms>0?' ahead of':' behind')}
+function skewAcc(k){return k.pm===null?'a rough estimate: the servers\' own clocks disagree a little':'accurate to about ±'+Math.max(1,Math.ceil(k.pm/1000))+' s'}
+function skewWithin(k){return Math.max(1,Math.ceil((Math.abs(k.skew)+(k.pm||0))/1000))+' s'}
+// A token use judged by the servers' clocks instead of the customer's, with the same rules as jwtInfo.
+function jwtSrv(u,k){if(u.sec===null)return null;const s=u.sec-k.skew/1000,t=u.k;
+  return t.exp!==null&&s>=t.exp?{st:'expired',by:s-t.exp}:t.nbf!==null&&s<t.nbf?{st:'early',by:t.nbf-s}:t.exp!==null&&t.exp-s<JWT_SOON?{st:'expiring',by:t.exp-s}:{st:'ok',by:null}}
+function skewTokens(k,jw){const all=jw.tokens.flatMap(t=>t.uses).map(u=>({u,v:jwtSrv(u,k)})).filter(o=>o.v);
+  return {fixed:all.filter(o=>o.u.st!=='ok'&&o.v.st==='ok'),hidden:all.filter(o=>o.u.st==='ok'&&o.v.st==='expired'),same:all.filter(o=>o.u.st==='expired'&&o.v.st==='expired')}}
+function skewFinding(k,jw){
+  const who=k.agree.length>1?`${k.agree.length} servers (${k.agree.slice(0,3).map(g=>g.host).join(', ')}${k.agree.length>3?'…':''}) agree on the time, so it's the customer's machine, not one server.`
+    :`Only one server (${k.agree[0].host}) sent a usable Date header, so it could be that server's clock instead: check the time on the customer's machine against time.gov or time.is.`;
+  const tk=skewTokens(k,jw),pl=(a,w)=>a.length+' request'+(a.length>1?'s':'')+' '+w;let tt='';
+  if(tk.fixed.length)tt+=` It explains the token trouble: ${pl(tk.fixed,tk.fixed.length>1?'were':'was')} flagged under Tokens by the customer's clock but ${tk.fixed.length>1?'were':'was'} fine by the servers'.`;
+  if(tk.hidden.length)tt+=` ${pl(tk.hidden,'went')} out with a token that had already expired by the servers' clocks, while the customer's clock said it was still valid, so the app didn't refresh it.`;
+  if(!tk.fixed.length&&tk.same.length){const o=tk.same[0];tt+=` The expired token under Tokens had expired by the servers' clocks too (${fmtDur(o.v.by)} before ${o.u.x.method} ${shortU(o.u.x.url)}), so the clock isn't why that one failed.`}
+  return [k.bad?'bad':'warn',`Customer's clock is ${fmtDur(k.skew/1000)} ${k.skew>0?'ahead':'behind'}`,
+    `Each response's Date header was compared with when the browser sent the request. ${who} A clock this far off makes JWTs look expired or "not valid yet", gets TOTP codes rejected (they change every 30 s)${k.bad?', breaks Kerberos and most SAML logins (they allow 5 min)':''} and fails signed URLs (S3, CloudFront, Azure SAS) with "request expired".${tt} Have the customer turn on "Set time automatically" (Windows: Settings → Time & language; macOS: System Settings → General → Date & Time) and try again. The HAR's timestamps are on their clock too, so search server logs from ${k.atS}, not ${k.atC}. See Environment.`];
 }
 
 // Trace and correlation IDs: the IDs engineering searches their logs and tracing tools by, pulled from the request and
@@ -1929,10 +1993,14 @@ function makeSample(){
   const jwt=(h,c)=>b64u({typ:'JWT',...h})+'.'+b64u(c)+'.ZHVtbXktc2lnbmF0dXJlLW5vdC1yZWFs';
   const apiTok=jwt({alg:'RS256',kid:'acme-2026-11'},{iss:'https://sso.acmecloud.io/',aud:'https://api.acmecloud.io',sub:'usr_4182',azp:'web',scope:'org:read org:write',iat:T-1147,exp:T-1147+3600});
   const embTok=jwt({alg:'HS256'},{iss:'https://sso.acmecloud.io/',aud:'chartwell-embed',sub:'usr_4182',iat:T-850,exp:T-250,dashboards:['weekly-usage']});
+  // The customer's laptop clock is 2 min 7 s fast (it lost its time sync on the VPN), so every startedDateTime is 2:07 ahead of
+  // the Date header the servers send back. The legacy badge host's own clock is a further 9 min 41 s behind real time.
+  const CLK=127000;
   const mk=(method,url,status,mime,size,tm,extra={})=>{off+=extra.gap??40;const timings={blocked:2,dns:extra.dns||-1,connect:extra.conn||-1,ssl:extra.ssl||-1,send:1,wait:tm.wait,receive:tm.recv};
     const time=Object.values(timings).reduce((s,v)=>s+(v>0?v:0),0),wire=extra.enc?extra.wire:size;
+    const srv=base+off+[2,extra.dns,extra.conn,extra.ssl,1].reduce((s,v)=>s+(v>0?v:0),0)+Math.max(0,tm.wait)/2-CLK+(extra.clk||0),date=status&&extra.ip!==''?{date:new Date(srv).toUTCString()}:{};
     return {startedDateTime:new Date(base+off).toISOString(),time,request:{method,url,httpVersion:'h2',headers:H({accept:'*/*','user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36','sec-ch-ua':'"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"','sec-ch-ua-mobile':'?0','sec-ch-ua-platform':'"macOS"',...((a=>a?{authorization:'Bearer '+a}:{})(extra.auth??(method!=='OPTIONS'&&url.startsWith('https://api.acmecloud.io/')?apiTok:null))),...(extra.reqH||{})}),queryString:[],cookies:[],headersSize:-1,bodySize:extra.post?extra.post.length:0,...(extra.post?{postData:{mimeType:extra.postMime||'application/json',text:extra.post,...(extra.params?{params:extra.params}:{})}}:{})},
-      response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire,...(extra.err?{_error:extra.err}:{})},
+      response:{status,statusText:extra.st||'',httpVersion:'h2',headers:H({'content-type':mime,...date,...(extra.enc?{'content-encoding':extra.enc}:{}),...(extra.loc?{location:extra.loc}:{}),...(extra.resH||{})}).concat((extra.sc||[]).map(value=>({name:'set-cookie',value}))),cookies:[],content:{size,mimeType:mime,...(extra.body?{text:extra.body}:{})},redirectURL:extra.loc||'',headersSize:-1,bodySize:wire,_transferSize:wire,...(extra.err?{_error:extra.err}:{})},
       cache:{},timings,serverIPAddress:extra.ip||'104.18.22.61',_resourceType:extra.rt||'',...(extra.init?{_initiator:extra.init}:{})}};
   // The app runs a browser tracing agent (RUM) that adds a W3C traceparent to some API calls, so those can be found in the
   // tracing tool even without the server's x-request-id. The export gateway also returns an AWS X-Ray trace header, and the
@@ -1965,7 +2033,7 @@ function makeSample(){
     // The main bundle is 1.8 MB and the app server sends it (and the CSS) without gzip or br. Both are fingerprinted, yet the
     // bundle is sent with no-store and the CSS is only cached for 5 minutes, so returning visitors download them again.
     ini(mk('GET','https://app.acmecloud.io/static/js/main.4f2a91.js',200,'application/javascript',1908520,{wait:38,recv:410},{rt:'script',resH:{'cache-control':'no-store'}}),parser(PG,14)),
-    ini(via(mk('GET','https://app.acmecloud.io/static/js/vendor.7be21c.js',200,'application/javascript',412870,{wait:3,recv:4},{rt:'script',gap:0,ip:'',enc:'br',wire:0,resH:{'cache-control':'public, max-age=31536000, immutable',date:'Mon, 09 Nov 2026 17:42:10 GMT'}}),{},'disk'),parser(PG,13)),
+    ini(via(mk('GET','https://app.acmecloud.io/static/js/vendor.7be21c.js',200,'application/javascript',412870,{wait:3,recv:4},{rt:'script',gap:0,ip:'',enc:'br',wire:0,resH:{'cache-control':'public, max-age=31536000, immutable',date:'Mon, 09 Nov 2026 17:40:03 GMT'}}),{},'disk'),parser(PG,13)),
     ini(mk('GET','https://app.acmecloud.io/static/css/app.9c1d.css',200,'text/css',48210,{wait:31,recv:14},{rt:'stylesheet',gap:4,resH:{'cache-control':'public, max-age=300',etag:'"9c1d-bc52"'}}),parser(PG,9)),
     ini(mk('GET','https://fonts.gstatic.com/s/inter/v13/inter-latin.woff2',200,'font/woff2',47220,{wait:22,recv:9},{dns:18,conn:20,ssl:26,rt:'font',resH:{'cache-control':'public, max-age=31536000','last-modified':'Tue, 12 Mar 2024 18:20:00 GMT'}}),parser('https://app.acmecloud.io/static/css/app.9c1d.css',0)),
     ini(mk('GET','https://app.acmecloud.io/static/img/logo.svg',200,'image/svg+xml',3120,{wait:24,recv:2},{rt:'image',gap:10,enc:'gzip',wire:1190,resH:{'cache-control':'public, max-age=86400',etag:'"logo-c30"'}}),parser(PG,31)),
@@ -1980,8 +2048,8 @@ function makeSample(){
     // A service worker left over from the previous release (4.11) still answers feature flags from its Cache Storage, so the
     // flag that turned Reports v2 on for this org two days ago never reaches the app: it works in incognito, not in their
     // normal window. The app config is sent with a one-hour private max-age, so the browser reuses its disk copy.
-    ini(via(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/feature-flags',200,'application/json',92,{wait:3,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'no-cache',date:'Mon, 16 Nov 2026 14:29:52 GMT'},body:'{"org":"org_northwind","flags":{"reports_v2":false,"bulk_export":true,"new_billing":false}}'}),{_fetchedViaServiceWorker:true,_serviceWorkerResponseSource:'cache-storage',_responseCacheStorageCacheName:'acme-api-v4.11.2'}),api('loadFlags',180)),
-    ini(via(mk('GET','https://api.acmecloud.io/v2/config',200,'application/json',66,{wait:2,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'private, max-age=3600',date:'Wed, 18 Nov 2026 16:55:05 GMT'},body:'{"apiVersion":"2026-10-01","maintenance":false,"supportChat":true}'}),{},'disk'),api('loadConfig',152)),
+    ini(via(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/feature-flags',200,'application/json',92,{wait:3,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'no-cache',date:'Mon, 16 Nov 2026 14:27:45 GMT'},body:'{"org":"org_northwind","flags":{"reports_v2":false,"bulk_export":true,"new_billing":false}}'}),{_fetchedViaServiceWorker:true,_serviceWorkerResponseSource:'cache-storage',_responseCacheStorageCacheName:'acme-api-v4.11.2'}),api('loadFlags',180)),
+    ini(via(mk('GET','https://api.acmecloud.io/v2/config',200,'application/json',66,{wait:2,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'private, max-age=3600',date:'Wed, 18 Nov 2026 16:52:58 GMT'},body:'{"apiVersion":"2026-10-01","maintenance":false,"supportChat":true}'}),{},'disk'),api('loadConfig',152)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),api('loadInvoices',1287,'BillingSummary',2398)),
     ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json','accept-encoding':'gzip, deflate, br, zstd',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')},post:'{"format":"csv","dataset":"members","columns":["email","role","seats","last_active"],"notify":"dana@northwind.co"}'}),api('startExport',1640,'onExportClick',2511)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
@@ -2016,7 +2084,7 @@ function makeSample(){
     // Avatar upload: the uploads host doesn't route OPTIONS at all (405, no CORS headers).
     ini(mk('OPTIONS','https://uploads.acmecloud.io/v1/avatars',405,'text/plain',18,{wait:27,recv:1},{rt:'preflight',st:'Method Not Allowed',gap:500,dns:20,conn:26,ssl:35,ip:'104.18.24.12',reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'POST','access-control-request-headers':'authorization'},resH:{allow:'POST','cf-ray':'8e4f2b1d0c6a5f17-SEA'},body:'Method Not Allowed'}),pre('https://uploads.acmecloud.io/v1/avatars')),
     ini(mk('POST','https://uploads.acmecloud.io/v1/avatars',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:4,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'multipart/form-data; boundary=----acme'},post:avatarBody,postMime:'multipart/form-data; boundary=----acme'}),{type:'script',stack:{callFrames:[fr('uploadAvatar',MAIN,1611,13),fr('onAvatarChosen',MAIN,2601,7)]}}),
-    ini(mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,{wait:210,recv:8},{rt:'script',dns:44,conn:61,ip:'93.184.216.34',sc:['lw_uid=8f3a2c91d4; Domain=legacy-widgets.net; Path=/; Max-Age=31536000; Secure; SameSite=None']}),parser(PG,58)),
+    ini(mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,{wait:210,recv:8},{rt:'script',dns:44,conn:61,ip:'93.184.216.34',clk:-581000,sc:['lw_uid=8f3a2c91d4; Domain=legacy-widgets.net; Path=/; Max-Age=31536000; Secure; SameSite=None']}),parser(PG,58)),
     // Customer clicks Reports and gets bounced through SSO and back again: a login redirect loop. The callback sets the session
     // cookie with SameSite=None but no Secure, so Chrome drops it and the next page sends the user back to log in.
     ini(mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:48,recv:1},{rt:'document',st:'Found',gap:900,loc:'/login?next=%2Freports%2Fweekly'}),{type:'other'}),
@@ -2049,7 +2117,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];skewMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
