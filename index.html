@@ -149,6 +149,8 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .dp>b{overflow-wrap:anywhere}
 @media (max-width:600px){.dp .hop .u small{display:none}}
 @media (max-width:600px){.ck .hop .u small{display:none}}
+.csp>b{overflow-wrap:anywhere}.csp pre.out{white-space:pre-wrap;word-break:break-word}
+@media (max-width:600px){.csp .hop .u small{display:none}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
 .env .kv{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:7px 14px}
@@ -271,7 +273,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -303,7 +305,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;skewMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;skewMemo=null;cspMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -317,9 +319,12 @@ function analyze(){
   const ttfb=entries.filter(x=>(x.e.timings?.wait||0)>=Math.min(800,slow*.8));
   const by=a=>[...new Set(a.map(x=>x.host))].join(', ');
   const mx=mxInfo(),mx0=s0.filter(x=>mx.active.some(m=>m.x===x)||mx.down.some(m=>m.hard&&m.y===x)).length;
+  const cs=cspInfo(),cs0=s0.filter(x=>cs.blockedX.includes(x)).length;
   if(s5.length)F.push(['bad',`${s5.length} server error${s5.length>1?'s':''} (5xx)`,`The server failed to handle these requests (${by(s5)}). That points to the backend, not the customer's browser. Escalate to engineering with the timestamps and request IDs.`]);
-  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()+(mx0?` ${mx0===s0.length?(s0.length>1?'All of them were':'It was'):mx0+' of them '+(mx0>1?'were':'was')} plain http:// on an https page, so the browser blocked ${mx0>1?'them':'it'} as mixed content. See Mixed content.`:'')]);
+  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()+(mx0?` ${mx0===s0.length?(s0.length>1?'All of them were':'It was'):mx0+' of them '+(mx0>1?'were':'was')} plain http:// on an https page, so the browser blocked ${mx0>1?'them':'it'} as mixed content. See Mixed content.`:'')+(cs0?` ${cs0===s0.length?(s0.length>1?'All of them were':'It was'):cs0+' of them '+(cs0>1?'were':'was')} refused by the page's Content-Security-Policy, so ${cs0>1?'those never':'that one never'} left the browser. See Content-Security-Policy.`:'')]);
   if(cf.length){const c=cf[0],b=c.blocked!==null?entries[c.blocked]:null;F.push(['bad',`${cf.length} CORS preflight failure${cf.length>1?'s':''}`,`The preflight for ${c.reqM||'the request'} ${shortU(c.x.url)} from ${c.origin||'an unknown origin'} failed: ${c.probs.map(p=>p.short).join('; ')}. ${b&&b.status===0?`The browser then blocked the ${b.method} (status 0).`:b?`The ${b.method} that followed got ${b.status}.`:`The ${c.reqM||'real request'} was never sent.`} The API needs to ${c.need}.${cf.length>1?` ${cf.length-1} more below.`:''} The exact headers to return are listed under CORS preflights.`])}
+  if(cs.enfX.length){const n=cs.enfX.length,v=cs.enforce[0],k=mxRole(v.x).k,nb=cs.blockedX.length,gs=cs.groups.filter(g=>g.mode==='enforce');
+    F.push([nb?'bad':'warn',`${n} request${n>1?'s':''} blocked by the page's Content-Security-Policy`,`First: the ${k} to ${shortU(v.x.url)} from ${shortU(v.doc.x.url)} isn't allowed by ${v.used}${cspFall(v)}. ${v.st==='blocked'?'The browser refused it before it left (status 0), so the server never saw it and the integration that needed it just doesn\'t load.':'This HAR has a response for it, so the browser that recorded it let it through, but with this policy browsers block it. Check whether the policy changed since the capture.'} Add ${v.add} to ${v.fixN}.${gs.length>1?` ${gs.length-1} more directive${gs.length>2?'s':''} block${gs.length>2?'':'s'} something too.`:''} That's the quick answer to "the new integration doesn't load" after a CSP change: the fix is the CSP header the server sends with the page, not the integration or the customer's browser. The exact directive to send is under Content-Security-Policy.`])}
   const dp=depInfo(),dpF=dp.groups.length?depFinding(dp):null;if(dpF&&dpF[0]==='bad')F.push(dpF);
   const hid=hiddenErrors();
   if(hid.length){const h=hid[0],st=[...new Set(hid.map(y=>y.x.status))].join('/'),gq=hid.some(y=>y.gql);F.push(['bad',`${hid.length} error${hid.length>1?'s':''} hidden inside ${st} response${hid.length>1?'s':''}`,`${hid.length>1?'These requests':'This request'} returned ${st}, so ${hid.length>1?'they don\'t':'it doesn\'t'} count as failed, but the JSON body says something went wrong. First: ${h.x.method} ${shortU(h.x.url)}${h.op?' ('+h.op+')':''}: "${clip(h.items[0].msg,140).replace(/[.!]+$/,'')}". This is often the real bug behind "the page loads but my data never shows up" or a button that silently does nothing. Escalate with the endpoint${gq?', the GraphQL operation':''} and the error message, not the status code.${hid.length>1?` ${hid.length-1} more below.`:''}`])}
@@ -387,10 +392,12 @@ function analyze(){
   if(mx.pageHttp.length||mx.onHttp.length){const p=mx.pageHttp[0]?.url||mx.onHttp[0].page,o=mx.onHttp.length;
     F.push(['warn',`Page loaded over plain http`,`${p.split('?')[0]} itself loaded over http://, so the address bar says "Not secure" for everything on it, Secure cookies can't be set, and anyone on the network can read or change the traffic.${o?` ${o} more request${o>1?'s':''} on it also went over http.`:''} Check that the site redirects http to https (and sends HSTS), and that links and bookmarks use https.`])}
   if(mx.other.length){const o=mx.other.length;F.push(['warn','Insecure http:// requests',`${o} request${o>1?'s':''} over plain HTTP. The HAR doesn't show the page ${o>1?'they':'it'} came from. If that page is https, browsers block scripts and API calls like ${o>1?'these':'this'} as mixed content.`])}
+  if(cs.repX.length){const n=cs.repX.length,v=cs.report[0];
+    F.push(['warn',`${n} request${n>1?'s':''} the Report-Only CSP would block`,`The page sends a Content-Security-Policy-Report-Only policy, and the ${mxRole(v.x).k} ${shortU(v.x.url)} isn't allowed by its ${v.used}${cspFall(v)}. It loads today and only sends a violation report, but it breaks the day that policy is switched to enforced. Add ${v.add} to ${v.fixN} first, or drop the ${mxRole(v.x).k} if it's no longer needed.${n>1?` ${n-1} more under Content-Security-Policy.`:''}`])}
   if(dpF&&dpF[0]!=='bad')F.push(dpF);
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk};A.tr=traceRows(A);return A;
+  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -741,6 +748,88 @@ function mxHTML(m){
   return `<div class="chain ${bad?'bad':'warn'} mx"><b>${head}</b><span class="why">${why}</span>
   <ul class="probs"><li><span class="pill ${bad?'bad':'warn'}">${bad?'✕':'!'}</span><span>${esc(mxWhy(m))}</span></li><li><span class="pill info">fix</span><span>${esc(mxFix(m))}</span></li></ul>
   <ol class="hops">${hops}</ol></div>`;
+}
+
+// Content-Security-Policy: every request is checked against the policy of the page it was made from (the last top-level
+// navigation that landed before it): the enforced Content-Security-Policy header (and any <meta http-equiv> one) and the
+// Report-Only header, separately. Each request type maps to its directive with CSP's fallbacks (script-src-elem →
+// script-src → default-src, connect-src → default-src…), and sources are matched the way browsers do: 'self', schemes
+// (http: also allows https:, ws: allows wss:), *.wildcard hosts, ports and paths (ignored after a redirect). Browser
+// extensions are exempt, as in browsers, and so are requests started from inside an iframe, which has its own policy.
+// Scripts and styles under a nonce, hash or 'strict-dynamic' are skipped: the HAR doesn't show the tag that loaded them.
+const CSP_DIR={script:['script-src-elem','script-src','default-src'],style:['style-src-elem','style-src','default-src'],img:['img-src','default-src'],font:['font-src','default-src'],media:['media-src','default-src'],connect:['connect-src','default-src'],frame:['frame-src','child-src','default-src'],manifest:['manifest-src','default-src']};
+const CSP_RT={script:'script',stylesheet:'style',image:'img',font:'font',media:'media',texttrack:'media',xhr:'connect',fetch:'connect',websocket:'connect',eventsource:'connect',ping:'connect',beacon:'connect',document:'frame',manifest:'manifest'};
+const CSP_PORT={'http:':'80','https:':'443','ws:':'80','wss:':'443','ftp:':'21'};
+function cspKind(x){const rt=String(x.e._resourceType||'').toLowerCase();if(rt==='preflight'||isPreflight(x))return null;if(CSP_RT[rt])return CSP_RT[rt];
+  if(/^wss?:/i.test(String(x.url)))return 'connect';if(rt&&rt!=='other')return null;return {api:'connect',js:'script',css:'style',img:'img',font:'font'}[x.type]||null}
+function cspParse(v){return String(v||'').split(',').map(p=>{const d=new Map();p.split(';').forEach(s=>{const t=s.trim().split(/\s+/).filter(Boolean);if(!t.length)return;const n=t[0].toLowerCase();if(/^[a-z0-9-]+$/.test(n)&&!d.has(n))d.set(n,t.slice(1))});return d}).filter(d=>d.size)}
+function cspMeta(html){const out=[];if(!html||html.length>2e6)return out;const re=/<meta\b[^>]*>/gi;let m;
+  while((m=re.exec(html))){const t=m[0],at=n=>{const r=t.match(new RegExp('\\s'+n+'\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'>]+))','i'));return r?(r[1]??r[2]??r[3]):''};
+    if(at('http-equiv').trim().toLowerCase()==='content-security-policy'&&at('content'))out.push(at('content').replace(/&quot;/g,'"').replace(/&#0*39;|&apos;/g,"'").replace(/&amp;/g,'&'))}return out}
+function cspPolicies(doc){const r=doc.e.response?.headers||[],P=[],add=(mode,v,src)=>cspParse(v).forEach(d=>P.push({mode,d,src}));
+  r.forEach(h=>{const n=String(h?.name??'').toLowerCase();if(n==='content-security-policy')add('enforce',h.value,'header');else if(n==='content-security-policy-report-only')add('report',h.value,'header')});
+  if(/html/i.test(String(doc.e.response?.content?.mimeType||'')))cspMeta(bodyOf(doc)).forEach(v=>add('enforce',v,'meta'));return P}
+function cspScheme(a,b){return a===b||(a==='http:'&&b==='https:')||(a==='ws:'&&/^(wss|https?):$/.test(b))||(a==='wss:'&&b==='https:')}
+function cspMatch(tok,u,pg,redir){const t=tok.toLowerCase(),us=u.protocol;
+  if(t==="'self'")return !!pg&&u.hostname===pg.hostname&&u.port===pg.port&&(us===pg.protocol||/^(https|wss):$/.test(us));
+  if(t[0]==="'")return false;
+  if(t==='*')return /^(https?|wss?|ftp):$/.test(us)||(!!pg&&us===pg.protocol);
+  if(/^[a-z][a-z0-9+.-]*:$/.test(t))return cspScheme(t,us);
+  const m=tok.match(/^(?:([a-z][a-z0-9+.-]*):\/\/)?(\*|(?:\*\.)?[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?)(?::(\d+|\*))?(\/[^?#]*)?$/i);if(!m)return false;
+  const ps=pg?pg.protocol:'https:';
+  if(m[1]?!cspScheme(m[1].toLowerCase()+':',us):!(ps===us||(ps==='http:'&&/^(https|wss?):$/.test(us))||(ps==='https:'&&us==='wss:')))return false;
+  const h=m[2].toLowerCase().replace(/\.$/,''),uh=u.hostname.toLowerCase();if(h!=='*'&&(h.startsWith('*.')?!uh.endsWith(h.slice(1)):uh!==h))return false;
+  if(m[3]?m[3]!=='*'&&m[3]!==(u.port||CSP_PORT[us])&&!(m[3]==='80'&&(u.port||CSP_PORT[us])==='443'):u.port!=='')return false;
+  if(m[4]&&m[4]!=='/'&&!redir){let p=u.pathname,e=m[4];try{p=decodeURIComponent(p);e=decodeURIComponent(e)}catch{}if(e.endsWith('/')?!p.startsWith(e):p!==e)return false}
+  return true}
+function cspAdd(u){return /^(https?|wss?|ftp):$/.test(u.protocol)?u.protocol+'//'+u.host:u.protocol}
+function cspInfo(){
+  if(cspMemo)return cspMemo;
+  const ord=entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i),after=(y,x)=>y.start>x.start||(y.start===x.start&&y.i>x.i);
+  const docs=ord.filter(x=>mxTop(x)&&x.status>=200&&x.status<300).map(x=>({x,P:cspPolicies(x),pg:(()=>{try{return new URL(x.url)}catch{return null}})()}));
+  const frames=new Set(ord.filter(x=>String(x.e._resourceType||'').toLowerCase()==='document'&&!mxTop(x)).map(x=>normU(x.url)).filter(Boolean));
+  const redirTo=new Set();ord.forEach(x=>{if(x.status>=300&&x.status<400){const r=x.e.response||{},l=r.redirectURL||hdr(r.headers,'location'),t=l?normU(l,x.url):null;if(t)redirTo.add(t)}});
+  const vs=[],byI=new Map();let checked=0,skipped=0;
+  ord.forEach(x=>{if(mxTop(x)||isExt(x.url))return;const kind=cspKind(x);if(!kind)return;
+    let doc=null;for(const d of docs){if(!after(x,d.x))break;doc=d}if(!doc||!doc.P.length)return;
+    const it=x.e._initiator;if(it?.type==='parser'&&typeof it.url==='string'&&frames.has(normU(it.url)))return;
+    let u;try{u=new URL(x.url)}catch{return}
+    const redir=redirTo.has(normU(x.url)),list=CSP_DIR[kind];let counted=false,skip=false;
+    doc.P.forEach((p,pi)=>{const used=list.find(n=>p.d.has(n));if(!used)return;const toks=p.d.get(used);
+      if((kind==='script'||kind==='style')&&toks.some(t=>/^'(nonce-|sha(256|384|512)-|strict-dynamic')/i.test(t))){skip=true;return}
+      counted=true;if(toks.some(t=>cspMatch(t,u,doc.pg,redir)))return;
+      const fixN=used==='default-src'&&list[0]!=='default-src'?(kind==='script'?'script-src':kind==='style'?'style-src':list[0]):used;
+      const v={x,doc,mode:p.mode,src:p.src,pi,kind,used,feat:kind==='script'?'script-src':kind==='style'?'style-src':list[0],fixN,toks:toks.filter(t=>t.toLowerCase()!=="'none'"),add:cspAdd(u),
+        st:p.mode==='report'?'report':x.status===0?'blocked':'let'};
+      vs.push(v);byI.set(x.i,[...(byI.get(x.i)||[]),v])});
+    if(counted)checked++;else if(skip)skipped++});
+  const G=new Map();vs.forEach(v=>{const k=v.mode+'|'+v.doc.x.i+'|'+v.pi+'|'+v.fixN;if(!G.has(k))G.set(k,{mode:v.mode,doc:v.doc,src:v.src,used:v.used,feat:v.feat,fixN:v.fixN,toks:v.toks,vs:[],adds:[]});const g=G.get(k);g.vs.push(v);if(!g.adds.includes(v.add))g.adds.push(v.add)});
+  const R={blocked:0,let:1,report:2},rank=g=>Math.min(...g.vs.map(v=>R[v.st]));
+  const groups=[...G.values()].sort((p,q)=>rank(p)-rank(q)||q.vs.length-p.vs.length);
+  groups.forEach(g=>g.fix=g.fixN+' '+[...g.toks,...g.adds].join(' '));
+  const uniq=a=>[...new Set(a.map(v=>v.x))];
+  return cspMemo={groups,byI,checked,skipped,policies:docs.reduce((n,d)=>n+d.P.length,0),enforce:vs.filter(v=>v.mode==='enforce'),report:vs.filter(v=>v.mode==='report'),
+    blockedX:uniq(vs.filter(v=>v.st==='blocked')),enfX:uniq(vs.filter(v=>v.mode==='enforce')),repX:uniq(vs.filter(v=>v.mode==='report'))};
+}
+function cspFall(v){return v.used!==v.feat?` (there's no ${v.feat}, so ${v.used} applies)`:''}
+function cspShort(v){return (v.mode==='report'?'CSP Report-Only would block':'Blocked by CSP')+` (${v.used}): add ${v.add} to ${v.fixN}`}
+function cspHTML(g){
+  const enf=g.mode==='enforce',n=g.vs.length,v0=g.vs[0],k=mxRole(v0.x).k,allB=g.vs.every(v=>v.st==='blocked');
+  const pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',ul=u=>{try{const y=new URL(u);return `<small>${/^(http|ws):$/.test(y.protocol)?y.protocol+'//':''}${esc(y.host)}</small> ${esc(y.pathname+y.search)}`}catch{return esc(u)}};
+  const tag=v=>v.st==='blocked'?'<span class="pill bad">blocked</span>':v.st==='let'?'<span class="pill warn">let through</span>':'<span class="pill warn">report-only</span>';
+  const hop=v=>`<li class="hop" data-i="${v.x.i}" tabindex="0" title="${esc(v.x.url)}"><span class="arr">↳</span><span class="pill ${pc(v.x.status)}">${v.x.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(v.x.method)}</b> ${ul(v.x.url)}</span>${tag(v)}</li>`;
+  const pg=`<li class="hop ghost" title="${esc(g.doc.x.url)}"><span class="arr">•</span><span class="pill ok">page</span><span class="u">${ul(g.doc.x.url)}</span></li>`;
+  const from=g.adds.length>1?g.adds.length+' sources':g.adds[0],src=g.src==='meta'?'the page\'s <meta> Content-Security-Policy':enf?'the page\'s Content-Security-Policy header':'the page\'s Content-Security-Policy-Report-Only header';
+  const nb=g.vs.filter(v=>v.st==='blocked').length,nl=n-nb;
+  const why=enf?(allB?`The browser refused ${n>1?'these':'this'} before ${n>1?'they':'it'} left the browser (status 0), so the server has no record of ${n>1?'them':'it'}. The console shows "Refused to ${g.feat==='connect-src'?'connect to':'load'} … because it violates the following Content Security Policy directive".`
+      :!nb?`This HAR has a response for ${n>1?'them':'it'}, so the browser that recorded ${n>1?'them':'it'} let ${n>1?'them':'it'} through: check whether the policy changed since, or whether ${n>1?'they':'it'} came from a worker or iframe with its own policy. With this policy, browsers block ${n>1?'them':'it'}.`
+      :`${nb} of them ${nb>1?'were':'was'} refused before leaving the browser (status 0). The other ${nl} ${nl>1?'have':'has'} a response in this HAR, so the browser that recorded ${nl>1?'them':'it'} let ${nl>1?'them':'it'} through (the policy may have changed since). With this policy, browsers block all ${n}.`)
+    :`Today it still loads, and every load sends a violation report. It breaks the day this policy is switched from Report-Only to enforced.`;
+  const exp=`${from} ${g.adds.length>1?'aren\'t':'isn\'t'} allowed by ${g.used}${cspFall(v0)} in ${src}, which allows only: ${g.toks.length?g.toks.join(' '):"'none'"}.`;
+  return `<div class="chain ${enf?'bad':'warn'} csp"><b>${enf?'Blocked by CSP':'Report-Only would block'} · <span class="mono">${esc(g.used)}</span> · ${n} ${esc(k)}${n>1&&g.vs.some(v=>mxRole(v.x).k!==k)?' and more':''}${n>1?' (×'+n+')':''}</b><span class="why">${esc(why)}</span>
+  <ul class="probs"><li><span class="pill ${enf?'bad':'warn'}">${enf?'✕':'!'}</span><span>${esc(exp)}</span></li><li><span class="pill info">fix</span><span>${esc(`Add ${g.adds.join(' ')} to ${g.fixN}${g.fixN!==g.used?' (a new directive, so the rest of default-src stays as it is)':''}, in the ${enf?'Content-Security-Policy':'Content-Security-Policy-Report-Only'} the server sends on ${shortU(g.doc.x.url)}.`)}</span></li></ul>
+  <ol class="hops">${pg}${g.vs.slice(0,6).map(hop).join('')}${n>6?`<li class="hop more"><span class="arr">…</span><span class="u">${n-6} more</span></li>`:''}</ol>
+  <span class="lbl">${esc(g.fixN)} with ${g.adds.length>1?'them':'it'} added</span><pre class="out">${esc(g.fix)}</pre></div>`;
 }
 
 // Deprecated and sunset APIs: responses whose headers say the endpoint is going away. Deprecation (RFC 9745's "@<epoch
@@ -1466,6 +1555,8 @@ function render(){
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
   ${a.mx.items.length?(()=>{const v=a.mx,parts=[v.active.length?v.active.length+' active':'',v.down.length?v.down.length+' https → http':'',v.passive.length?v.passive.length+' passive':''].filter(Boolean);
     return `<h3 class="sec">Mixed content · ${parts.join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(mxHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every http:// or ws:// request made from an https page, and every https response that redirected down to http. Active content (scripts, API calls, iframes, stylesheets, fonts, sockets) is blocked outright; images, audio and video only cost the padlock. localhost counts as secure, as it does in browsers. Click a request to see its headers and timing.${v.items.length>8?` Showing 8 of ${v.items.length}.`:''}</p>`})():''}
+  ${a.cs.policies?(()=>{const v=a.cs,parts=[v.enfX.length?v.enfX.length+' blocked':'',v.repX.length?v.repX.length+' report-only':''].filter(Boolean);
+    return `<h3 class="sec">Content-Security-Policy · ${parts.join(', ')||'nothing blocked'} · ${v.checked} checked</h3><div class="chains">${v.groups.length?v.groups.slice(0,8).map(cspHTML).join(''):`<div class="chain ok csp"><b>Nothing blocked</b><span class="why">All ${v.checked} request${v.checked===1?'':'s'} the page's policy covers ${v.checked===1?'is':'are'} allowed by it, so CSP isn't the reason anything failed.</span></div>`}</div><p class="note" style="margin:-6px 0 14px">Every request checked against the policy of the page it was made from: Content-Security-Policy (enforced, including a &lt;meta&gt; one) and Content-Security-Policy-Report-Only, with CSP's fallbacks (no connect-src means default-src applies). Browser extensions are exempt, as they are in browsers.${v.skipped?` ${v.skipped} script${v.skipped>1?'s and styles':' or style'} under a nonce, hash or 'strict-dynamic' ${v.skipped>1?'weren\'t':'wasn\'t'} checked, since the HAR doesn't show the tag that loaded ${v.skipped>1?'them':'it'}.`:''} Click a request to see its headers and timing.${v.groups.length>8?` Showing 8 of ${v.groups.length}.`:''}</p>`})():''}
   ${a.dp.groups.length?(()=>{const v=a.dp,c=f=>v.groups.filter(f).length,np=c(g=>g.nowPast),sn=c(g=>g.st==='soon'&&!g.nowPast),parts=[v.past.length?v.past.length+' called after sunset':'',np?np+' sunset since passed':'',sn?sn+' sunset within 30 days':''].filter(Boolean);
     return `<h3 class="sec">Deprecated APIs · ${v.groups.length} endpoint${v.groups.length>1?'s':''}${parts.length?' · '+parts.join(', '):''}${v.soonest?' · soonest sunset '+depDay(v.soonest.sun):''}</h3><div class="chains">${v.groups.slice(0,8).map(depHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Read from the Deprecation, Sunset, Warning: 299 and X-API-Warn-style response headers, with the replacement and the notice from Link rel="successor-version" and rel="deprecation". Sunset dates are compared with when each call went out and with today. Click a request to see its headers and timing.${v.groups.length>8?` Showing 8 of ${v.groups.length}.`:''}</p>`})():''}
   ${a.jw.tokens.length?(()=>{const w=a.jw.tokens,c=t=>w.filter(k=>k.worst===t).length,parts=[c('expired')?c('expired')+' expired':'',c('early')?c('early')+' not valid yet':'',c('expiring')?c('expiring')+' expiring':''].filter(Boolean);
@@ -1686,6 +1777,7 @@ function summary(){
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
   if(a.mx.items.length){const SU=u=>red?shortU(u):u;L.push('','**Mixed content (http on an https page)**');a.mx.items.slice(0,8).forEach(m=>L.push(`- ${mxCap(mxShort(m))}: \`${m.x.status||'ERR'} ${m.x.method} ${U(m.x)}\`${m.kind==='down'?' → `'+SU(m.to)+'`':''}${m.page?' on `'+SU(m.page)+'`':''}`));if(a.mx.items.length>8)L.push(`- …and ${a.mx.items.length-8} more`)}
+  if(a.cs.groups.length){L.push('','**Content-Security-Policy**');a.cs.groups.slice(0,8).forEach(g=>L.push(`- ${g.mode==='enforce'?'Blocked by':'Report-Only would block, by'} \`${g.used}\`${cspFall(g.vs[0])}: ${g.vs.slice(0,5).map(v=>'`'+(v.x.status||'ERR')+' '+v.x.method+' '+U(v.x)+'`').join(', ')}${g.vs.length>5?' and '+(g.vs.length-5)+' more':''}. Fix: \`${clip(g.fix,400)}\``));if(a.cs.groups.length>8)L.push(`- …and ${a.cs.groups.length-8} more`)}
   if(a.dp.groups.length){const SU=u=>red?shortU(u):u;L.push('','**Deprecated or sunset APIs**');a.dp.groups.slice(0,8).forEach(g=>L.push(`- \`${g.method} ${g.ep}\`${g.xs.length>1?' ×'+g.xs.length:''} (${[...new Set(g.xs.map(x=>x.status||'ERR'))].join('/')}): ${depShort(g)}${g.dep&&g.warn.length?'. Warning: "'+clip(g.warn[0],160)+'"':''}${g.succ?'. Use instead: `'+SU(g.succ)+'`':''}${g.doc?'. Notice: `'+SU(g.doc)+'`':''}`));if(a.dp.groups.length>8)L.push(`- …and ${a.dp.groups.length-8} more`)}
   if(a.jw.bad.length){L.push('','**Expired or expiring tokens (JWT)**');a.jw.bad.slice(0,8).forEach(u=>{const k=u.k;L.push(`- \`${u.x.status||'ERR'} ${u.x.method} ${U(u.x)}\` at ${u.x.e.startedDateTime}: ${jwtState(u)}. Issuer ${k.iss||'none'}, audience ${k.aud||'none'}${k.exp!==null?', exp '+fmtUTC(k.exp):''}${u.st==='expired'?(k.stale?'. A newer token was already in use':k.fresh?'. Refreshed '+fmtDur(k.fresh.sec-u.sec)+' later':'. Never refreshed in this HAR'):''}`)});if(a.jw.bad.length>8)L.push(`- …and ${a.jw.bad.length-8} more`)}
   const lvG=a.lv.groups.filter(g=>g.fails.length||g.flap);
@@ -1703,7 +1795,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':'')+(blockedBy(x)?'; Blocked by '+BLK[blockedBy(x)]+' (ERR_BLOCKED_BY_'+blockedBy(x)+')':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
@@ -1713,6 +1805,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap){
   const lc=lmap?.get(x.i);if(lc)r.push((lc.kind==='ws'?'WebSocket never opened: ':'Event stream never opened: ')+liveWhy(lc).s);
   const mm=mmap?.get(x.i);if(mm)r.push(mxCap(mm));
   const dg=dmap?.get(x.i);if(dg)r.push('Deprecated API: '+depShort(dg));
+  const pv=pmap?.get(x.i);if(pv)pv.forEach(v=>r.push(cspShort(v)));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -1721,11 +1814,11 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI;
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs)])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI;
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -2026,8 +2119,13 @@ function makeSample(){
   const avatarBody=['------acme','Content-Disposition: form-data; name="avatar"; filename="dana-headshot.png"','Content-Type: image/png','',
     'PNG'+Array.from({length:2604},(_,i)=>'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[(i*7919+13)%62]).join(''),
     '------acme','Content-Disposition: form-data; name="crop"','','{"x":0,"y":24,"size":512}','------acme','Content-Disposition: form-data; name="user_id"','','usr_4182','------acme--',''].join('\r\n');
+  // The dashboard's Content-Security-Policy. The team added the Statusloop status widget this week: its script went into
+  // script-src, but nobody added its API to connect-src, so the browser refuses the widget's first call. A stricter
+  // Report-Only policy is being trialled that drops the legacy badge script, which would break it once enforced.
+  const CSP="default-src 'self'; script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io http://cdn.legacy-widgets.net; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; connect-src 'self' https://*.acmecloud.io wss://realtime.acmecloud.io wss://chat.helpbubble.io https://embed.chartwell-bi.com https://events.thirdparty-analytics.com; frame-ancestors 'none'; report-uri https://csp.acmecloud.io/report";
+  const CSP_RO="script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io; report-uri https://csp.acmecloud.io/report";
   const E=[
-    ini(mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,reqH:{cookie:'__Host-acme_prefs=theme%3Ddark; acme_session=s%3A7Lw2Qe0.Xv5nB8rT1kPz; acme_onboarding=step-3'},sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),{type:'other'}),
+    ini(mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,resH:{'content-security-policy':CSP,'content-security-policy-report-only':CSP_RO},reqH:{cookie:'__Host-acme_prefs=theme%3Ddark; acme_session=s%3A7Lw2Qe0.Xv5nB8rT1kPz; acme_onboarding=step-3'},sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),{type:'other'}),
     // Grammarly injects a stylesheet from the extension into the page: harmless here, but it shows up under Environment.
     mk('GET','chrome-extension://kbfnbcaeplbcioakkpcpgfkobkghlhen/src/css/Grammarly-fonts.css',200,'text/css',2140,{wait:1,recv:1},{rt:'stylesheet',gap:0,ip:''}),
     // The main bundle is 1.8 MB and the app server sends it (and the CSS) without gzip or br. Both are fingerprinted, yet the
@@ -2085,6 +2183,9 @@ function makeSample(){
     ini(mk('OPTIONS','https://uploads.acmecloud.io/v1/avatars',405,'text/plain',18,{wait:27,recv:1},{rt:'preflight',st:'Method Not Allowed',gap:500,dns:20,conn:26,ssl:35,ip:'104.18.24.12',reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'POST','access-control-request-headers':'authorization'},resH:{allow:'POST','cf-ray':'8e4f2b1d0c6a5f17-SEA'},body:'Method Not Allowed'}),pre('https://uploads.acmecloud.io/v1/avatars')),
     ini(mk('POST','https://uploads.acmecloud.io/v1/avatars',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:4,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'multipart/form-data; boundary=----acme'},post:avatarBody,postMime:'multipart/form-data; boundary=----acme'}),{type:'script',stack:{callFrames:[fr('uploadAvatar',MAIN,1611,13),fr('onAvatarChosen',MAIN,2601,7)]}}),
     ini(mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,{wait:210,recv:8},{rt:'script',dns:44,conn:61,ip:'93.184.216.34',clk:-581000,sc:['lw_uid=8f3a2c91d4; Domain=legacy-widgets.net; Path=/; Max-Age=31536000; Secure; SameSite=None']}),parser(PG,58)),
+    // The new Statusloop widget: its script loads, then its API call is refused by connect-src (see CSP above).
+    ini(mk('GET','https://cdn.statusloop.io/widget/v2/statusloop.js',200,'application/javascript',31840,{wait:46,recv:9},{rt:'script',gap:20,dns:17,conn:22,ssl:29,ip:'151.101.2.133',enc:'br',wire:9620,resH:{'cache-control':'public, max-age=86400'}}),parser(PG,61)),
+    ini(mk('GET','https://api.statusloop.io/v2/pages/acmecloud/summary',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:30,ip:'',err:'net::ERR_BLOCKED_BY_CSP'}),{type:'script',stack:{callFrames:[fr('loadSummary','https://cdn.statusloop.io/widget/v2/statusloop.js',0,4810),fr('mount','https://cdn.statusloop.io/widget/v2/statusloop.js',0,6122)]}}),
     // Customer clicks Reports and gets bounced through SSO and back again: a login redirect loop. The callback sets the session
     // cookie with SameSite=None but no Secure, so Chrome drops it and the next page sends the user back to log in.
     ini(mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:48,recv:1},{rt:'document',st:'Found',gap:900,loc:'/login?next=%2Freports%2Fweekly'}),{type:'other'}),
@@ -2117,7 +2218,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];skewMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];skewMemo=null;cspMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
