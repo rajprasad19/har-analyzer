@@ -151,6 +151,8 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 @media (max-width:600px){.ck .hop .u small{display:none}}
 .csp>b{overflow-wrap:anywhere}.csp pre.out{white-space:pre-wrap;word-break:break-word}
 @media (max-width:600px){.csp .hop .u small{display:none}}
+.hj>b{overflow-wrap:anywhere}
+@media (max-width:600px){.hj .hop .u small{display:none}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
 .env .kv{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:7px 14px}
@@ -273,7 +275,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -282,7 +284,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');se
 function fmtB(b){if(b==null||b<0)return '—';if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1)+' KB';return (b/1048576).toFixed(2)+' MB'}
 function fmtMs(ms){if(ms==null||ms<0)return '—';return ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(2)+' s'}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function hdr(list,name){const h=(list||[]).find(x=>String(x?.name??'').toLowerCase()===name);return h?String(h.value??''):''}
+function hdr(list,name){const h=(Array.isArray(list)?list:[]).find(x=>String(x?.name??'').toLowerCase()===name);return h?String(h.value??''):''}
 
 function typeOf(e){
   const mt=(e.response?.content?.mimeType||'').toLowerCase(),u=e.request.url.toLowerCase(),rt=(e._resourceType||'').toLowerCase();
@@ -305,7 +307,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;skewMemo=null;cspMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -328,6 +330,7 @@ function analyze(){
   const dp=depInfo(),dpF=dp.groups.length?depFinding(dp):null;if(dpF&&dpF[0]==='bad')F.push(dpF);
   const hid=hiddenErrors();
   if(hid.length){const h=hid[0],st=[...new Set(hid.map(y=>y.x.status))].join('/'),gq=hid.some(y=>y.gql);F.push(['bad',`${hid.length} error${hid.length>1?'s':''} hidden inside ${st} response${hid.length>1?'s':''}`,`${hid.length>1?'These requests':'This request'} returned ${st}, so ${hid.length>1?'they don\'t':'it doesn\'t'} count as failed, but the JSON body says something went wrong. First: ${h.x.method} ${shortU(h.x.url)}${h.op?' ('+h.op+')':''}: "${clip(h.items[0].msg,140).replace(/[.!]+$/,'')}". This is often the real bug behind "the page loads but my data never shows up" or a button that silently does nothing. Escalate with the endpoint${gq?', the GraphQL operation':''} and the error message, not the status code.${hid.length>1?` ${hid.length-1} more below.`:''}`])}
+  const hj=hjInfo();if(hj.items.length)F.push(hjFinding(hj));
   if(lv.failed.length){const f=lv.failed[0],n=lv.failed.length,ws=lv.failed.every(c=>c.kind==='ws'),sse=lv.failed.every(c=>c.kind==='sse'),lbl=ws?'WebSocket connection':sse?'event stream':'live connection';
     F.push(['bad',`${n} ${lbl}${n>1?'s':''} that never opened`,`First: ${f.kind==='ws'?'the WebSocket to':'the event stream from'} ${f.ep}. ${liveWhy(f).d} Live updates, chat and notifications stop quietly when this happens, often with nothing on screen but stale data, so it's the first thing to check on "live updates stopped working".${n>1?` ${n-1} more under Live connections.`:' Details under Live connections.'}`])}
   const rc=redirectChains().filter(c=>c.loop||c.n>=3).sort((p,q)=>(!!q.loop-!!p.loop)||q.n-p.n);
@@ -397,7 +400,7 @@ function analyze(){
   if(dpF&&dpF[0]!=='bad')F.push(dpF);
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs};A.tr=traceRows(A);return A;
+  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -511,6 +514,79 @@ function hidHTML(h){
   return `<div class="chain bad hid"><b>${h.gql?'GraphQL error':'Error in a '+x.status+' response'} · ${esc(x.method)} ${esc(shortU(x.url))}${h.op?' · <span class="mono">'+esc(h.op)+'</span>':''}</b><span class="why">${why}</span>
   <ul class="probs">${h.items.slice(0,MAX).map(it=>`<li><span class="pill bad"${it.code?` title="${esc(it.code)}"`:''}>${it.code?esc(clip(it.code,32)):'✕'}</span><span>${esc(clip(it.msg,300))}${it.path?' <span class="at">at '+esc(clip(it.path,80))+'</span>':''}</span></li>`).join('')}${more>0?`<li><span class="pill">+${more}</span><span>more in the response body</span></li>`:''}</ul>
   <ol class="hops"><li class="hop" data-i="${x.i}" tabindex="0" title="${esc(x.url)}"><span class="arr">•</span><span class="pill ok">${x.status}</span><span class="u"><b class="mono" style="font-weight:600">${esc(x.method)}</b> ${pth}</span><span class="pill">open body</span></li></ol></div>`;
+}
+
+// HTML instead of JSON: fetch/XHR calls that expected JSON (an Accept header asking for it, a JSON request body, or an
+// API-style URL) but got an HTML page back, which is the real cause behind "Unexpected token '<'" and "is not valid JSON"
+// in the console. A call that was redirected first is judged by what the app asked for (the first hop) and what it ended
+// up with (the last). The page is sorted by what it looks like, from its <title>, headings, form fields, status, headers
+// and where it came from: a login page, a captive portal, a proxy or WAF block page, a gateway error page, or the web
+// app's own index.html from a catch-all route. Event streams and WebSockets are left to Live connections.
+const HJK={
+  login:['Login page','a login page, from an expired or missing session',"The session or SSO login expired (or its cookie wasn't sent), so the server answered the API call the way it answers a page load: with the sign-in page. Have the customer sign in again, or retry in a fresh window. On the product side, API routes should return 401 instead of redirecting, so the app can notice and refresh the session."],
+  portal:['Captive portal','a captive portal page from the customer\'s network',"The customer's network (hotel, airport, guest or office Wi-Fi) intercepted the call with its own sign-in page, so it never reached the API. Have them open any website in a new tab to accept the portal's terms, or switch networks, then retry."],
+  block:['Block page','a proxy, firewall or WAF block page',"A proxy, firewall or WAF between the browser and the API rejected the call and answered with its own page, so the API never saw it. Get the reference or incident ID from the page, then ask the customer's IT (or the team that runs our WAF) to allow the endpoint."],
+  gateway:['Gateway error page','an error page from a load balancer or proxy',"A load balancer or proxy in front of the API answered with its own error page, so the API behind it is down, overloaded or timing out. Escalate to engineering with the timestamp and request ID."],
+  spa:['App shell (SPA fallback)',"the web app's own index.html, served by a catch-all route","The request hit the web app's catch-all route, which answers any unknown path with index.html and a 200, so that endpoint doesn't exist at that host. Usually a wrong API base URL, a missing /api proxy or rewrite rule, or a file left out of a deploy."],
+  other:['HTML page','an HTML page',"Open the body to see what the page says. Its title or heading usually names who sent it: the app, a proxy, or something on the customer's network."]};
+const HJ_IDP=/(^|\.)(okta|oktapreview|okta-emea|auth0|onelogin|pingone|pingidentity|duosecurity|jumpcloud)\.(com|eu)$|^(login\.microsoftonline\.com|login\.live\.com|accounts\.google\.com)$|^(sts|adfs|sso|login|auth|idp)\./i;
+const HJ_BLOCK=/access denied|request (was |has been )?(blocked|rejected|denied)|you have been blocked|attention required|web (filter|gateway|application firewall)|blocked by|security (policy|check)|support id|incident id|reference (#|id|number)|verify you are (a )?human|are you (a )?robot|checking your browser|just a moment|captcha|this (site|page|request) (is|was|has been) (blocked|checked|categori[sz]ed)/i;
+const HJ_VEND=/zscaler|netskope|forcepoint|fortiguard|fortinet|blue ?coat|websense|palo alto|incapsula|imperva|akamai|sucuri|cloudflare|barracuda|sophos|umbrella/i;
+function hjDecode(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/&(nbsp|middot|ndash|mdash|hellip|rsquo|lsquo|rdquo|ldquo|copy|bull);/gi,(m,n)=>({nbsp:' ',middot:'·',ndash:'–',mdash:'—',hellip:'…',rsquo:'’',lsquo:'‘',rdquo:'”',ldquo:'“',copy:'©',bull:'•'})[n.toLowerCase()]).replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#0*39;|&apos;/gi,"'").replace(/&#(\d{1,6});/g,(m,n)=>{try{return String.fromCodePoint(+n)}catch{return m}}).replace(/&#x([0-9a-f]{1,6});/gi,(m,n)=>{try{return String.fromCodePoint(parseInt(n,16))}catch{return m}}).replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim()}
+function hjExpect(x){
+  const rq=x.e.request||{},acc=hdr(rq.headers,'accept').toLowerCase(),first=acc.split(',')[0].trim();
+  const ct=(hdr(rq.headers,'content-type')||(rq.postData&&typeof rq.postData==='object'?String(rq.postData.mimeType||''):'')).toLowerCase();
+  if(acc.includes('json')&&!first.includes('html'))return {why:'Accept: '+clip((acc.split(',').find(t=>t.includes('json'))||acc).split(';')[0].trim(),60),strong:true};
+  if(ct.includes('json')&&x.method!=='GET')return {why:'it sent a JSON body',strong:true};
+  let u=null;try{u=new URL(x.url)}catch{}
+  if(u&&(/(^|\/)(api|graphql|rest|rpc|bff|v\d+(\.\d+)?)(\/|$)/i.test(u.pathname)||/\.json$/i.test(u.pathname)||/^api[.-]/i.test(u.hostname)))return {why:/\.json$/i.test(u.pathname)?'a .json URL':'an API-style URL',strong:false};
+  return null}
+function hjIsHTML(x){
+  const mt=String(x.e.response?.content?.mimeType||hdr(x.e.response?.headers,'content-type')).toLowerCase();if(/html/.test(mt))return true;
+  return /^\s*<(!doctype\s+html|html|head|body)\b/i.test(bodyOf(x).slice(0,2000))}
+function hjInfo(){
+  if(hjMemo)return hjMemo;
+  const from=new Map();redirectChains().forEach(c=>{if(c.hops.length>1)from.set(c.hops[c.hops.length-1],c.hops[0])});
+  const titleOf=b=>{const m=b.match(/<title[^>]*>([\s\S]{0,2000}?)<\/title>/i);return m?clip(hjDecode(m[1]),120):''};
+  const docTitles=new Set();entries.forEach(x=>{if(mxTop(x)&&/html/i.test(String(x.e.response?.content?.mimeType||''))){const t=titleOf(bodyOf(x).slice(0,200000));if(t)docTitles.add(t.toLowerCase())}});
+  const items=[];
+  entries.forEach(x=>{const s=x.status;if(!s||s<200||(s>=300&&s<400)||s===204||x.method==='HEAD'||x.method==='OPTIONS'||isExt(x.url))return;
+    const o0=from.get(x.i),o=o0!==undefined?entries[o0]:x,rt=String(o.e._resourceType||x.e._resourceType||'').toLowerCase();
+    if(rt&&rt!=='xhr'&&rt!=='fetch')return;
+    if(!hjIsHTML(x))return;
+    const ex=hjExpect(o)||(o!==x?hjExpect(x):null);if(!ex||(!rt&&!ex.strong))return;
+    const body=bodyOf(x).slice(0,200000),title=titleOf(body),h1=(()=>{const m=body.match(/<h1[^>]*>([\s\S]{0,1000}?)<\/h1>/i);return m?clip(hjDecode(m[1]),120):''})();
+    const text=hjDecode(body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi,' ')).slice(0,6000),hay=(title+' '+h1+' '+text).toLowerCase();
+    let u=null;try{u=new URL(x.url)}catch{}
+    const host=u?u.hostname.toLowerCase():'',path=u?u.pathname.toLowerCase():'',rh=x.e.response?.headers;
+    const ipHost=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host),moved=o!==x&&!!u&&(()=>{try{return new URL(o.url).hostname.toLowerCase()!==host}catch{return false}})();
+    let kind='other';
+    if(/captive portal|wi-?fi|hotspot|guest (network|wi-?fi|access)|accept (the )?terms( of (use|service))?|network (login|access|sign-?in)|connect(ed)? to the internet|internet access/.test(hay)||(moved&&ipHost))kind='portal';
+    else if(/<input[^>]+type\s*=\s*["']?password|samlrequest/i.test(body)||(u&&(HJ_IDP.test(host)&&o!==x||/(^|\/)(login|log-in|signin|sign-in|sso|saml|oauth2?|authorize)(\/|\.|$)/.test(path))))kind='login';
+    else if(HJ_BLOCK.test(hay)||!!hdr(rh,'cf-mitigated')||!!hdr(rh,'x-iinfo')||!!hdr(rh,'x-amzn-waf-action')||((s===403||s===406||s===451)&&HJ_VEND.test(hay+' '+hdr(rh,'server'))))kind='block';
+    else if(s>=500||/bad gateway|gateway time-?out|service (temporarily )?unavailable|upstream|internal server error/.test(hay))kind='gateway';
+    else if(s<300&&(/<div[^>]+id\s*=\s*["']?(root|app|__next|__nuxt|svelte)\b|<app-root\b|\bng-version=|__NEXT_DATA__|data-reactroot|<noscript>[^<]{0,200}enable javascript/i.test(body)||(title&&docTitles.has(title.toLowerCase()))))kind='spa';
+    else if(/\b(sign|log) ?in\b|single sign-?on|session (has )?(expired|timed out)/.test(title.toLowerCase()+' '+h1.toLowerCase()))kind='login';
+    const mime=String(x.e.response?.content?.mimeType||hdr(rh,'content-type')||'').split(';')[0].trim();
+    items.push({x,o,kind,why:ex.why,title,h1,mime,saved:!!body,sev:kind==='gateway'?'warn':'bad'})});
+  items.sort((p,q)=>p.o.start-q.o.start||p.o.i-q.o.i);
+  const byI=new Map();items.forEach(h=>{byI.set(h.x.i,h);if(h.o!==h.x&&!byI.has(h.o.i))byI.set(h.o.i,h)});
+  return hjMemo={items,byI,xs:items.map(h=>h.x)};
+}
+function hjLbl(k){const s=HJK[k][0];return s[0].toLowerCase()+s.slice(1)}
+function hjGot(h){return `${h.x.status} ${h.mime||'HTML'}${h.o!==h.x?' after a redirect to '+shortU(h.x.url):''}`}
+function hjShort(h){return `HTML instead of JSON: ${hjLbl(h.kind)}${h.title?' ("'+clip(h.title,80)+'")':h.h1?' ("'+clip(h.h1,80)+'")':''}`}
+function hjFinding(v){
+  const n=v.items.length,h=v.items[0],ok2=v.items.filter(y=>y.x.status<300).length;
+  return [v.items.some(y=>y.sev==='bad')?'bad':'warn',`${n} API call${n>1?'s':''} got an HTML page instead of JSON`,
+    `First: ${h.o.method} ${shortU(h.o.url)} expected JSON (${h.why}) but got ${hjGot(h)}${h.title?`, a page titled "${h.title}"`:h.h1?`, a page headed "${h.h1}"`:''}. It looks like ${HJK[h.kind][1]}. ${ok2?`${ok2===n?(n>1?'All of them':'It'):ok2+' of them'} came back with a 2xx, so DevTools shows ${ok2>1?'them':'it'} as green, but the`:'The'} app's JSON parser fails on the first "<": that's the "Unexpected token '<'" or "is not valid JSON" error in the console. ${HJK[h.kind][2]}${n>1?` ${n-1} more under HTML instead of JSON.`:''}`]}
+function hjHTML(h){
+  const x=h.x,o=h.o,pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',ul=u=>{try{const y=new URL(u);return `<small>${y.protocol==='http:'?'http://':''}${esc(y.host)}</small> ${esc(y.pathname+y.search)}`}catch{return esc(u)}};
+  const hop=(y,arr,tag)=>`<li class="hop" data-i="${y.i}" tabindex="0" title="${esc(y.url)}"><span class="arr">${arr}</span><span class="pill ${pc(y.status)}">${y.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(y.method)}</b> ${ul(y.url)}</span>${tag}</li>`;
+  const page=h.title?`<li><span class="pill ${h.sev}">title</span><span>${esc(h.title)}</span></li>`:h.h1?`<li><span class="pill ${h.sev}">heading</span><span>${esc(h.h1)}</span></li>`:`<li><span class="pill">?</span><span>${h.saved?'The page has no title or heading.':'The HAR didn\'t save the body, so this is judged by the status, headers and URL.'}</span></li>`;
+  return `<div class="chain ${h.sev} hj"><b>${esc(HJK[h.kind][0])} · ${esc(o.method)} ${esc(shortU(o.url))}</b><span class="why">${esc(`Expected JSON (${h.why}) but got ${hjGot(h)}. It looks like ${HJK[h.kind][1]}.`)}</span>
+  <ul class="probs">${page}<li><span class="pill info">fix</span><span>${esc(HJK[h.kind][2])}</span></li></ul>
+  <ol class="hops">${o!==x?hop(o,'•','<span class="pill">asked for</span>'):''}${hop(x,o!==x?'↳':'•','<span class="pill">open body</span>')}</ol></div>`;
 }
 
 // CORS preflights: an OPTIONS with Access-Control-Request-Method (or Chrome's "preflight" type) is checked the way the browser would:
@@ -1551,6 +1627,7 @@ function render(){
   ${a.cm?cmpHTML(a.cm):''}
   ${a.cf.length?`<h3 class="sec">CORS preflights · ${a.cf.length} failed of ${a.cors.length}</h3><div class="chains">${a.cf.map(corsHTML).join('')}</div>`:''}
   ${a.hid.length?`<h3 class="sec">Errors inside 2xx responses · ${a.hid.length}</h3><div class="chains">${a.hid.slice(0,10).map(hidHTML).join('')}</div>${a.hid.length>10?`<p class="note" style="margin:-6px 0 14px">Showing the first 10 of ${a.hid.length}. All of them are in the CSV.</p>`:''}`:''}
+  ${a.hj.items.length?`<h3 class="sec">HTML instead of JSON · ${a.hj.items.length} call${a.hj.items.length>1?'s':''}</h3><div class="chains">${a.hj.items.slice(0,8).map(hjHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every fetch or XHR call that expected JSON (an Accept header asking for it, a JSON request body, or an API-style URL) and got an HTML page back. Each page is sorted by its title, headings, form fields, status, headers and where it came from. A redirected call shows what the app asked for and where it ended up. Click a request to see the page it got.${a.hj.items.length>8?` Showing 8 of ${a.hj.items.length}. All of them are in the CSV.`:''}</p>`:''}
   ${a.rc.length?`<h3 class="sec">Redirect chains · ${a.rc.length}</h3><div class="chains">${a.rc.map(chainHTML).join('')}</div>`:''}
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
   ${a.mx.items.length?(()=>{const v=a.mx,parts=[v.active.length?v.active.length+' active':'',v.down.length?v.down.length+' https → http':'',v.passive.length?v.passive.length+' passive':''].filter(Boolean);
@@ -1627,6 +1704,7 @@ function detail(x){
   ${ini.stack}
   ${payHTML(x)}
   ${curlHTML(x)}
+  ${(()=>{const h=view?.a?.hj?.byI.get(x.i);return h?`<h3 class="sec">HTML instead of JSON</h3><div class="finding ${h.sev}"><div><b>${esc(HJK[h.kind][0])}${h.title?' · '+esc(h.title):''}</b><span>${esc((h.x!==x?`This call was redirected to ${shortU(h.x.url)}, which sent an HTML page. `:'')+`Expected JSON (${h.why}). It looks like ${HJK[h.kind][1]}. `+HJK[h.kind][2])}</span></div></div>`:''})()}
   ${body?`<h3 class="sec">Response body</h3><pre class="out">${esc(body.length>3000?body.slice(0,3000)+'\n… (truncated)':body)}</pre>`:''}</div>
   <div><h3 class="sec">Request headers</h3>${H(e.request.headers,1)}<h3 class="sec">Response headers</h3>${H(e.response?.headers)}</div></div>`;
   curlBind(x);
@@ -1773,6 +1851,7 @@ function summary(){
     L.push(`- ${o?.top?'`'+(o.type==='parser'?'HTML parser of ':o.inl?'inline script in ':'')+SU(o.top.url)+'`'+pp:o?initName(o):'No initiator recorded'}: ${g.xs.slice(0,5).map(({x,why})=>{const io=a.ii.byI.get(x.i),f=io?.top&&io.frames.length?' from '+initChain(io,true,2):'';return '`'+(x.status||'ERR')+' '+x.method+' '+U(x)+'`'+(why?' ('+why+')':'')+f}).join(', ')}${g.xs.length>5?` and ${g.xs.length-5} more`:''}`)});if(a.ii.groups.length>8)L.push(`- …and ${a.ii.groups.length-8} more scripts`)}
   if(a.cf.length){L.push('','**CORS preflight failures**');a.cf.slice(0,5).forEach(c=>{const b=c.blocked!==null?entries[c.blocked]:null;L.push(`- \`OPTIONS ${U(c.x)}\` for ${c.reqM||'?'} from ${c.origin||'unknown origin'}: ${c.probs.map(p=>p.short).join('; ')}. ${b?(b.status===0?'Blocked the '+b.method+' (status 0)':'The '+b.method+' got '+b.status):'The '+(c.reqM||'real request')+' was never sent'}. Needs: ${c.fix.map(l=>l.startsWith('HTTP/')?'a 204 status':l).join(' / ')}`)})}
   if(a.hid.length){L.push('','**Errors inside 2xx responses**');a.hid.slice(0,10).forEach(h=>L.push(`- \`${h.x.status} ${h.x.method} ${U(h.x)}\`${h.op?' ('+(h.gql?'GraphQL ':'')+h.op+')':''} at ${h.x.e.startedDateTime}: ${h.items.slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,200)+(it.path?' (at '+it.path+')':'')).join('; ')}${h.items.length>3?'; +'+(h.items.length-3)+' more':''}${hdr(h.x.e.response?.headers,'x-request-id')?' (request id '+hdr(h.x.e.response.headers,'x-request-id')+')':''}`));if(a.hid.length>10)L.push(`- …and ${a.hid.length-10} more`)}
+  if(a.hj.items.length){L.push('','**HTML instead of JSON**');a.hj.items.slice(0,8).forEach(h=>L.push(`- \`${h.x.status} ${h.o.method} ${U(h.o)}\`${h.o!==h.x?' → `'+U(h.x)+'`':''} at ${h.o.e.startedDateTime}: ${hjLbl(h.kind)}${h.title?' titled "'+h.title+'"':h.h1?' headed "'+h.h1+'"':''} (${h.mime||'HTML'}). Expected JSON: ${h.why}`));if(a.hj.items.length>8)L.push(`- …and ${a.hj.items.length-8} more`)}
   if(a.rc.length){const RU=u=>red?shortU(u):u;L.push('','**Redirect chains**');a.rc.slice(0,5).forEach(c=>{const hs=c.urls.slice(0,12).map(u=>'`'+RU(u)+'`');L.push(`- ${c.loop?'Loop, repeats after '+c.loopAt+' hop'+(c.loopAt>1?'s':''):c.n+' redirects'}: ${hs.join(' → ')}${c.urls.length>12?' → …':''}`)})}
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
@@ -1795,7 +1874,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':'')+(blockedBy(x)?'; Blocked by '+BLK[blockedBy(x)]+' (ERR_BLOCKED_BY_'+blockedBy(x)+')':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
@@ -1806,6 +1885,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap){
   const mm=mmap?.get(x.i);if(mm)r.push(mxCap(mm));
   const dg=dmap?.get(x.i);if(dg)r.push('Deprecated API: '+depShort(dg));
   const pv=pmap?.get(x.i);if(pv)pv.forEach(v=>r.push(cspShort(v)));
+  const hq=qmap?.get(x.i);if(hq&&hq.x===x)r.push(hjShort(hq)+(hq.o!==x?' (asked for '+hq.o.method+' '+shortU(hq.o.url)+')':''));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -1814,11 +1894,11 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI;
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI;
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -2052,6 +2132,7 @@ function makeWorkingSample(){
     mk('GET',O+'/projects?limit=50',200,J,9412,362),
     mk('GET',O+'/feature-flags',200,J,91,72),
     mk('GET',P+'/config',200,J,66,58,{gap:0}),
+    mk('GET',A+'/config/usage-banner.json',200,J,212,36,{gap:0}),
     mk('GET',O+'/billing/invoices',200,J,5120,112),
     mk('POST',O+'/exports',202,J,184,640),
     mk('GET',O+'/members?page=1',200,J,22140,334,{gap:60}),
@@ -2069,6 +2150,7 @@ function makeWorkingSample(){
     mk('GET','http://static.acmecloud.io/integrations/slack.png',200,'image/png',4210,40,{rt:'image',gap:0,ip:'104.18.26.7'}),
     mk('GET','http://cdn.legacy-widgets.net/badge.js',200,'application/javascript',8120,236,{rt:'script',ip:'93.184.216.34'}),
     mk('GET',A+'/reports/weekly',200,'text/html',15360,188,{rt:'document',gap:900}),
+    mk('GET',A+'/api/session/keepalive',200,J,41,29,{gap:0}),
     mk('GET',P+'/notifications/unread?_=1795022254203',200,J,58,61,{gap:30000}),
     mk('GET','wss://realtime.acmecloud.io/v1/live?org=org_northwind&v=4',101,'',0,58,{rt:'websocket',gap:1200,ip:'104.18.25.40'}),
     mk('GET',O+'/sync/events',200,'text/event-stream',212,8190,{rt:'eventsource',gap:300}),
@@ -2124,6 +2206,10 @@ function makeSample(){
   // Report-Only policy is being trialled that drops the legacy badge script, which would break it once enforced.
   const CSP="default-src 'self'; script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io http://cdn.legacy-widgets.net; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; connect-src 'self' https://*.acmecloud.io wss://realtime.acmecloud.io wss://chat.helpbubble.io https://embed.chartwell-bi.com https://events.thirdparty-analytics.com; frame-ancestors 'none'; report-uri https://csp.acmecloud.io/report";
   const CSP_RO="script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io; report-uri https://csp.acmecloud.io/report";
+  // The app's index.html, as the app host's catch-all route serves it for any path it doesn't know.
+  const LOGIN='<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign in &middot; Acme Cloud</title><link rel="stylesheet" href="/static/css/login.3e1f.css"></head><body><main class="login"><h1>Sign in to Acme Cloud</h1><form method="post" action="/login?next=%2Fapi%2Fsession%2Fkeepalive"><label>Work email <input type="email" name="email" autocomplete="username"></label><label>Password <input type="password" name="password" autocomplete="current-password"></label><button type="submit">Sign in</button></form><p><a href="/sso/start">Sign in with SSO</a></p></main></body></html>';
+  const keep={type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('pingSession',MAIN,1220,9)],parent:{description:'setInterval',callFrames:[fr('startKeepAlive',MAIN,1236,5)]}}};
+  const SHELL='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Acme Cloud</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/static/css/app.9c1d.css"></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div><script src="/static/js/vendor.7be21c.js"><\/script><script src="/static/js/main.4f2a91.js"><\/script></body></html>';
   const E=[
     ini(mk('GET','https://app.acmecloud.io/dashboard',200,'text/html',18432,{wait:180,recv:12},{dns:24,conn:31,ssl:42,st:'OK',rt:'document',gap:0,enc:'br',wire:4310,resH:{'content-security-policy':CSP,'content-security-policy-report-only':CSP_RO},reqH:{cookie:'__Host-acme_prefs=theme%3Ddark; acme_session=s%3A7Lw2Qe0.Xv5nB8rT1kPz; acme_onboarding=step-3'},sc:['__Host-acme_prefs=theme%3Ddark; Path=/; Secure; SameSite=Lax; Max-Age=31536000','acme_onboarding=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']}),{type:'other'}),
     // Grammarly injects a stylesheet from the extension into the page: harmless here, but it shows up under Environment.
@@ -2148,6 +2234,9 @@ function makeSample(){
     // normal window. The app config is sent with a one-hour private max-age, so the browser reuses its disk copy.
     ini(via(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/feature-flags',200,'application/json',92,{wait:3,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'no-cache',date:'Mon, 16 Nov 2026 14:27:45 GMT'},body:'{"org":"org_northwind","flags":{"reports_v2":false,"bulk_export":true,"new_billing":false}}'}),{_fetchedViaServiceWorker:true,_serviceWorkerResponseSource:'cache-storage',_responseCacheStorageCacheName:'acme-api-v4.11.2'}),api('loadFlags',180)),
     ini(via(mk('GET','https://api.acmecloud.io/v2/config',200,'application/json',66,{wait:2,recv:1},{rt:'fetch',gap:0,ip:'',resH:{'cache-control':'private, max-age=3600',date:'Wed, 18 Nov 2026 16:52:58 GMT'},body:'{"apiVersion":"2026-10-01","maintenance":false,"supportChat":true}'}),{},'disk'),api('loadConfig',152)),
+    // The usage banner reads a static usage-banner.json that was left out of the 4.12 deploy. The app host's single-page-app
+    // fallback answers every unknown path with index.html and a 200, so the banner's res.json() throws "Unexpected token '<'".
+    ini(mk('GET','https://app.acmecloud.io/config/usage-banner.json',200,'text/html',1184,{wait:31,recv:1},{rt:'fetch',gap:0,enc:'br',wire:540,reqH:{accept:'application/json'},resH:{'cache-control':'no-cache'},body:SHELL}),api('loadUsageBanner',1940,'UsageBanner',2752)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),api('loadInvoices',1287,'BillingSummary',2398)),
     ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json','accept-encoding':'gzip, deflate, br, zstd',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')},post:'{"format":"csv","dataset":"members","columns":["email","role","seats","last_active"],"notify":"dana@northwind.co"}'}),api('startExport',1640,'onExportClick',2511)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
@@ -2193,8 +2282,7 @@ function makeSample(){
     mk('GET','https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback',302,'text/html',0,{wait:92,recv:1},{rt:'document',st:'Found',gap:50,dns:19,conn:24,ssl:33,ip:'104.18.23.9',loc:'https://app.acmecloud.io/auth/callback?code=c_9f2Kx1'}),
     mk('GET','https://app.acmecloud.io/auth/callback?code=c_9f2Kx1',302,'text/html',0,{wait:118,recv:1},{rt:'document',st:'Found',gap:150,loc:'/reports/weekly',sc:['acme_session=s%3A9f2Kx1.Qm8vT3yLr0; Path=/; HttpOnly; SameSite=None','__Host-acme_csrf=c4b1e8a7; Path=/; Secure; HttpOnly; SameSite=Lax']}),
     mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:44,recv:1},{rt:'document',st:'Found',gap:130,loc:'/login?next=%2Freports%2Fweekly'}),
-    mk('GET','https://app.acmecloud.io/login?next=%2Freports%2Fweekly',302,'text/html',0,{wait:39,recv:1},{rt:'document',st:'Found',gap:60,loc:'https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback'}),
-  ];
+    mk('GET','https://app.acmecloud.io/login?next=%2Freports%2Fweekly',302,'text/html',0,{wait:39,recv:1},{rt:'document',st:'Found',gap:60,loc:'https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback'}),  ];
   // Live updates. A browser can't send an Authorization header on a WebSocket or EventSource, so these go out without the
   // bearer token. The sync-status event stream works. The support chat widget's handshake is answered by the customer's VPN
   // gateway with its own 200 page instead of being passed through, so it never upgrades. The live-activity socket connects,
@@ -2214,11 +2302,16 @@ function makeSample(){
     ws(RT,101,[sub,ack,['receive',1.86,'{"op":"event","type":"member.joined","id":"usr_4190"}'],['send',4.5,'{"op":"ping"}'],['receive',4.57,'{"op":"pong"}']],{init:{type:'script',stack:{callFrames:[fr('openSocket',MAIN,980,19),fr('connectLive',MAIN,962,5)],parent:{description:'setTimeout',callFrames:[fr('scheduleReconnect',MAIN,1017,9)]}}},gap:4800,conn:17,ssl:25,key:'Hn5yW0eRt3UiO9pAs2DfGg==',acc:'p0Lk2Jh7Gf4Ds1Az8Xc6Vb5Nm3Q='}),
     ws(RT,101,[sub,ack,['send',4.5,'{"op":"ping"}'],['receive',4.59,'{"op":"pong"}']],{init:{type:'script',stack:{callFrames:[fr('openSocket',MAIN,980,19),fr('connectLive',MAIN,962,5)],parent:{description:'setTimeout',callFrames:[fr('scheduleReconnect',MAIN,1017,9)]}}},gap:6100,conn:19,ssl:27,key:'Lk8Jh3Gf6Ds9Az2Xc5Vb1Q==',acc:'Qw2Er5Ty8Ui1Op4As7Df0Gh3Jk6='}),
     ws(RT,101,[sub,ack,['receive',2.95,'{"op":"event","type":"project.updated","id":"prj_88"}']],{init:{type:'script',stack:{callFrames:[fr('openSocket',MAIN,980,19),fr('connectLive',MAIN,962,5)],parent:{description:'setTimeout',callFrames:[fr('scheduleReconnect',MAIN,1017,9)]}}},gap:5900,conn:18,ssl:26,key:'Mn4Bv7Cx0Za3Sd6Fg9Hj2K==',acc:'Zx9Cv6Bn3Ma0Sd7Fg4Hj1Kl8Qw5='}));
+  E.push(
+    // Back on the dashboard, the session keep-alive runs with no session cookie (Chrome dropped it above), so the app server
+    // redirects it to the sign-in page as it would a page load. fetch follows the redirect and hands the app a 200 HTML page.
+    ini(mk('GET','https://app.acmecloud.io/api/session/keepalive',302,'text/html',0,{wait:21,recv:1},{rt:'fetch',st:'Found',gap:2400,loc:'/login?next=%2Fapi%2Fsession%2Fkeepalive',reqH:{accept:'application/json'}}),keep),
+    ini(mk('GET','https://app.acmecloud.io/login?next=%2Fapi%2Fsession%2Fkeepalive',200,'text/html',1046,{wait:34,recv:1},{rt:'fetch',st:'OK',gap:24,enc:'br',wire:470,reqH:{accept:'application/json'},resH:{'cache-control':'no-store'},body:LOGIN}),keep));
   return JSON.stringify({log:{version:'1.2',creator:{name:'WebInspector',version:'537.36'},pages:[{startedDateTime:new Date(base).toISOString(),id:'page_1',title:'https://app.acmecloud.io/dashboard',pageTimings:{onContentLoad:1240,onLoad:2310}}],entries:E}},null,2);
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];skewMemo=null;cspMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
