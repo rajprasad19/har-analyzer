@@ -222,6 +222,8 @@ button.cb:hover,button.cb:focus-visible{color:var(--accent);border-color:var(--a
 .ini .tl>li{min-width:0}
 .ini .hop .at{flex:none;color:var(--dim);font:12px var(--mono)}
 .ini .fr{display:block;margin:0 0 2px 46px;font:12px/1.5 var(--mono);color:var(--dim);overflow-wrap:anywhere}
+.cxl .cw{display:block;margin:1px 0 2px 46px;font-size:12.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+@media (max-width:600px){.cxl .cw{margin-left:8px}}
 ol.stk{list-style:none;margin:0;padding:8px 11px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font:12px/1.65 var(--mono);max-height:260px;overflow:auto}
 ol.stk li{overflow-wrap:anywhere}ol.stk .loc{color:var(--dim)}
 ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
@@ -275,7 +277,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -307,14 +309,14 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;cxlMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
 function analyze(){
   const slow=+$('#slow').value||1000,F=[];
-  const fail=entries.filter(x=>x.status>=400||x.status===0);
-  const s5=entries.filter(x=>x.status>=500),s4=entries.filter(x=>x.status>=400&&x.status<500),s0=entries.filter(x=>x.status===0);
+  const cx=cxlInfo(),fail=entries.filter(x=>x.status>=400||(x.status===0&&!cx.byI.has(x.i)));
+  const s5=entries.filter(x=>x.status>=500),s4=entries.filter(x=>x.status>=400&&x.status<500),s0=entries.filter(x=>x.status===0&&!cx.byI.has(x.i));
   const cors=corsPreflights(),cf=cors.filter(c=>c.probs.length),blockedN=cf.filter(c=>c.blocked!==null&&entries[c.blocked].status===0).length;
   const auth=s4.filter(x=>(x.status===401||x.status===403)&&!isPreflight(x)),nf=s4.filter(x=>x.status===404),rl=s4.filter(x=>x.status===429);
   const lv=liveInfo(),slowL=entries.filter(x=>x.time>=slow&&x.status!==0&&!lv.byI.get(x.i)?.ok);
@@ -398,9 +400,10 @@ function analyze(){
   if(cs.repX.length){const n=cs.repX.length,v=cs.report[0];
     F.push(['warn',`${n} request${n>1?'s':''} the Report-Only CSP would block`,`The page sends a Content-Security-Policy-Report-Only policy, and the ${mxRole(v.x).k} ${shortU(v.x.url)} isn't allowed by its ${v.used}${cspFall(v)}. It loads today and only sends a violation report, but it breaks the day that policy is switched to enforced. Add ${v.add} to ${v.fixN} first, or drop the ${mxRole(v.x).k} if it's no longer needed.${n>1?` ${n-1} more under Content-Security-Policy.`:''}`])}
   if(dpF&&dpF[0]!=='bad')F.push(dpF);
+  if(cx.items.length)F.push(cxlFinding(cx));
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj};A.tr=traceRows(A);return A;
+  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -1143,7 +1146,7 @@ function liveHTML(g){
 // event stream, just its handshake, not how long it stayed open). Worst hosts first.
 function hostStats(){
   const m=new Map();
-  const lv=liveInfo();entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,err:0,time:0};h.n++;if(x.status>=400||x.status===0)h.err++;h.time+=lv.byI.get(x.i)?.ok?(q=>q.setup+q.send+q.wait)(phases(x)):Math.max(0,x.time||0);m.set(x.host,h)});
+  const lv=liveInfo();entries.forEach(x=>{const h=m.get(x.host)||{host:x.host,n:0,err:0,time:0};h.n++;if(x.status>=400||(x.status===0&&!isCxl(x)))h.err++;h.time+=lv.byI.get(x.i)?.ok?(q=>q.setup+q.send+q.wait)(phases(x)):Math.max(0,x.time||0);m.set(x.host,h)});
   return [...m.values()].map(h=>({...h,rate:h.n?h.err/h.n:0})).sort((a,b)=>b.err-a.err||b.rate-a.rate||b.n-a.n||a.host.localeCompare(b.host));
 }
 
@@ -1358,6 +1361,56 @@ const TOOLS=[[/^webinspector$/i,''],[/firefox/i,'Firefox DevTools'],[/webkit|saf
 const BLK={CLIENT:'an extension or ad blocker',ADMINISTRATOR:'a browser policy set by their IT team'};
 function isExt(u){return EXT_RE.test(String(u||''))}
 function blockedBy(x){const m=String(x.e.response?._error??x.e._error??'').match(/ERR_BLOCKED_BY_(CLIENT|ADMINISTRATOR)/i);return m?m[1].toUpperCase():''}
+
+// Cancelled requests: Chrome records a request the page gave up on as status 0 with net::ERR_ABORTED (Firefox writes
+// NS_BINDING_ABORTED). They look like failures but aren't, so they're kept out of the failed count, the status-0 finding,
+// the errors filter and the host error counts. Each one gets the likeliest cause from what happened around it in the HAR:
+// a top-level navigation that started as it ended (the page was torn down), a newer call to the same endpoint that started
+// as it ended (search-as-you-type, a re-render), a round-number duration (the app's own timeout firing, which does mean
+// the server was too slow), the capture ending while it was pending (the tab closed or recording stopped), or otherwise the
+// app's own code (an AbortController or xhr.abort()). WebSockets, and requests blocked by CORS, CSP, mixed content or an
+// extension, are left to their own checks.
+const CXL_RE=/ERR_ABORTED|NS_BINDING_ABORTED/i,CXL_TO=[5,8,10,15,20,25,30,45,60,90,120];
+function isAborted(x){return x.status===0&&CXL_RE.test(String(x.e.response?._error??x.e._error??''))}
+function cxlInfo(){
+  if(cxlMemo)return cxlMemo;
+  const lv=liveInfo(),mx=mxInfo(),cs=cspInfo(),pre=new Set(corsPreflights().filter(c=>c.probs.length&&c.blocked!==null).map(c=>c.blocked));
+  const skip=x=>lv.byI.has(x.i)||pre.has(x.i)||!!blockedBy(x)||cs.blockedX.includes(x)||mx.active.some(m=>m.x===x)||mx.down.some(m=>m.hard&&m.y===x);
+  const ord=entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i),navs=ord.filter(mxTop);
+  const pk=x=>x.method+' '+x.host+x.path.split('?')[0];
+  const items=ord.filter(x=>isAborted(x)&&!skip(x)).map(x=>{
+    const end=x.start+Math.max(0,x.time||0),fs=initFrames(x.e._initiator),o=fs.length?{frames:fs,top:fs[0]}:null,base={x,end,o};
+    const nav=navs.find(y=>y!==x&&y.start>=x.start&&end>=y.start-300&&end<=y.start+Math.max(0,y.time||0)+300);
+    if(nav)return {...base,how:'nav',by:nav};
+    const nw=ord.find(y=>y!==x&&y.start>=x.start&&pk(y)===pk(x)&&Math.abs(y.start-end)<=300);
+    if(nw)return {...base,how:'newer',by:nw};
+    const to=x.time>=4000?CXL_TO.find(s=>Math.abs(x.time-s*1000)<=Math.max(150,s*15)):undefined;
+    if(to)return {...base,how:'timeout',secs:to};
+    if(!ord.some(y=>y!==x&&y.start>=Math.max(x.start,end-50)))return {...base,how:'end'};
+    return {...base,how:o?'script':'unknown'}});
+  return cxlMemo={items,byI:new Map(items.map(c=>[c.x.i,c])),to:items.filter(c=>c.how==='timeout')};
+}
+function isCxl(x){return cxlInfo().byI.has(x.i)}
+const CXLK={nav:'navigation',newer:'replaced',timeout:'timeout',end:'capture ended',script:'aborted by app',unknown:'cancelled'};
+function cxlWhy(c,red){const x=c.x,by=c.by;
+  if(c.how==='nav')return `Cut off when the page navigated to ${shortU(by.url)}, ${fmtMs(Math.max(0,c.end-x.start))} after it started.`;
+  if(c.how==='newer')return `Replaced by a newer call to the same endpoint${red?'':' ('+clip(by.path,70)+')'} the moment it started, the way search-as-you-type or a re-render does.`;
+  if(c.how==='timeout')return `Aborted by the app after ${fmtMs(x.time)}, which looks like its own ${c.secs} s timeout. The server never answered in time, so treat it as a slow call and look it up in the server logs.`;
+  if(c.how==='end')return 'Still waiting when the capture ended: the tab was closed or the recording was stopped.';
+  if(c.how==='script')return 'Aborted by the page\'s own code (an AbortController or xhr.abort()), with no navigation or newer call to explain it.';
+  return 'Cancelled, and the HAR doesn\'t say by what.'}
+function cxlHTML(v){
+  const MAX=10,items=v.items.slice(0,MAX).map(c=>{const x=c.x;
+    return `<li><div class="hop" data-i="${x.i}" tabindex="0" title="${esc(x.url)}"><span class="pill${c.how==='timeout'?' warn':''}">${esc(CXLK[c.how])}</span><span class="u">${esc(x.method)} <small>${esc(x.host)}</small> ${esc(x.path.split('?')[0])}</span><span class="at">${fmtMs(Math.max(0,x.time||0))}</span></div><span class="cw">${esc(cxlWhy(c))}</span>${c.o?.top?`<span class="fr">started by ${esc(initChain(c.o,false,2))}</span>`:''}</li>`}).join('');
+  return `<div class="chains"><div class="chain info ini cxl"><b>Cancelled by the page, not failed <span class="pill">${v.items.length}</span></b><span class="why">Recorded as status 0 with net::ERR_ABORTED. ${v.items.length>1?'They\'re':'It\'s'} left out of the failed count and the errors filter, so the CORS and network checks only see real failures.</span><ul class="tl">${items}</ul>${v.items.length>MAX?`<p class="note" style="margin:6px 0 0">${v.items.length-MAX} more not shown. Use the cancelled filter on the request table to see them all.</p>`:''}</div></div>`;
+}
+function cxlFinding(v){
+  const n=v.items.length,c=k=>v.items.filter(y=>y.how===k).length,navT=[...new Set(v.items.filter(y=>y.how==='nav').map(y=>shortU(y.by.url)))];
+  const w=(k,s,p)=>k?k+' '+(k>1?p:s):'';
+  const parts=[w(c('nav'),'was cut off by','were cut off by')+(c('nav')?' the navigation to '+navT.slice(0,2).join(' and ')+(navT.length>2?' and others':''):''),w(c('newer'),'was replaced by a newer call to the same endpoint','were replaced by a newer call to the same endpoint')+(c('newer')?' (search-as-you-type or a re-render)':''),w(c('timeout'),'hit the app\'s own timeout','hit the app\'s own timeout'),w(c('end'),'was still pending when the capture ended','were still pending when the capture ended'),w(c('script')+c('unknown'),'was aborted by the page\'s code','were aborted by the page\'s code')].filter(Boolean);
+  const lst=parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts[parts.length-1]:parts[0],t=v.to,t0=t[0];
+  return [t.length?'warn':'info',`${n} request${n>1?'s':''} cancelled by the page, not failed`,`Chrome records a request the page gave up on as status 0 with net::ERR_ABORTED, which looks like a failure but usually isn't: ${lst}. ${n>1?'They\'re':'It\'s'} left out of the failed count and the status-0 finding, so don't chase CORS or the network for ${n>1?'them':'it'}.${t0?` The exception: ${t0.x.method} ${shortU(t0.x.url)} was aborted after ${fmtMs(t0.x.time)}, the app's own ${t0.secs} s timeout firing, so the server was too slow to answer. That's often the real story behind "the spinner just stops", and it belongs with the slow calls.${t.length>1?` ${t.length-1} more like it.`:''}`:''} Each one is listed under Cancelled requests with what cancelled it.`];
+}
 function initURLs(it){
   const out=[];if(!it||typeof it!=='object')return out;if(typeof it.url==='string')out.push(it.url);
   let s=it.stack,d=0;while(s&&typeof s==='object'&&d++<20){(Array.isArray(s.callFrames)?s.callFrames:[]).forEach(f=>{if(typeof f?.url==='string')out.push(f.url)});s=s.parent}
@@ -1607,8 +1660,8 @@ function render(){
   if(!entries.length)return;
   const a=analyze(),total=Math.max(...entries.map(x=>x.start+x.time)),bytes=entries.reduce((s,x)=>s+(x.size>0?x.size:0),0);
   $('#meta').textContent=entries.length+' requests · '+[...new Set(entries.map(x=>x.host))].length+' hosts';
-  const types=['all','errors','slow','api','js','css','img','doc'];
-  view={a,total};
+  const types=['all','errors','slow','api','js','css','img','doc'].concat(a.cx.items.length?['cancelled']:[]);
+  view={a,total};if(filter==='cancelled'&&!a.cx.items.length)filter='all';
   const hs=hostStats();if(hostF!==null&&!hs.some(h=>h.host===hostF))hostF=null;
   const rg=repF===null?null:a.rp.find(g=>g.key===repF)||null;if(!rg)repF=null;
   const hostName=h=>h?esc(h):'<span style="color:var(--dim)">(no host)</span>';
@@ -1647,6 +1700,7 @@ function render(){
   ${a.su.hosts.length?`<h3 class="sec">Connection setup · ${a.su.flagged.length?a.su.flagged.length+' host'+(a.su.flagged.length>1?'s':'')+' flagged':'network vs server'}</h3>${setupHTML(a.su)}`:''}
   ${a.ii.known?(()=>{const v=a.ii,sc=v.groups.filter(g=>g.o?.top).length,t3=v.ext.length;
     return `<h3 class="sec">Initiators · ${v.failed.length} failed · ${sc} source${sc>1?'s':''}${t3?' · '+t3+' third-party':''}</h3><div class="chains">${v.groups.slice(0,8).map(initHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">What started each failed request, from Chrome's initiator data: the function and line that called it, then its callers (← reads "called from"). Line numbers are 1-based, as in DevTools. A minified bundle shows minified names unless it was captured with source maps. Click a request to see its full call stack.${v.groups.length>8?` Showing 8 of ${v.groups.length} groups.`:''}</p>`})():''}
+  ${a.cx.items.length?`<h3 class="sec">Cancelled requests · ${a.cx.items.length}${a.cx.to.length?' · '+a.cx.to.length+' timed out':''}</h3>${cxlHTML(a.cx)}`:''}
   ${a.tr.all.length?`<h3 class="sec">Trace IDs · ${a.tr.withIds.length} of ${a.tr.all.length} failed or slow</h3>${traceHTML(a.tr)}`:''}
   ${(s=>`<h3 class="sec">Share safely · ${s.total?s.total+' sensitive value'+(s.total>1?'s':'')+' found':'nothing to remove'}</h3>${sanHTML(s)}`)(sanitized())}
   ${a.cm?'':cmpEmptyHTML()}
@@ -1677,17 +1731,17 @@ function render(){
 
 // Every space-separated term must match the URL, the method or the status. "5xx" style terms match a status class; "err" matches status 0.
 function matchQ(x,terms){
-  const st=String(x.status||'ERR').toLowerCase(),u=String(x.url||'').toLowerCase(),m=String(x.method||'').toLowerCase();
+  const st=(String(x.status||'ERR')+(isCxl(x)?' cancelled':'')).toLowerCase(),u=String(x.url||'').toLowerCase(),m=String(x.method||'').toLowerCase();
   return terms.every(t=>/^[1-5]xx$/.test(t)?(x.status>0&&st[0]===t[0]):u.includes(t)||m.includes(t)||st.includes(t));
 }
 
 function drawRows(){
   const {a,total}=view,terms=query.toLowerCase().split(/\s+/).filter(Boolean);
-  const byChip=entries.filter(x=>(hostF===null||x.host===hostF)&&(repF===null||repOf.get(x.i)===repF)&&(filter==='all'||(filter==='errors'?(x.status>=400||x.status===0):filter==='slow'?a.slowL.includes(x):x.type===filter)));
+  const byChip=entries.filter(x=>(hostF===null||x.host===hostF)&&(repF===null||repOf.get(x.i)===repF)&&(filter==='all'||(filter==='errors'?(x.status>=400||(x.status===0&&!a.cx.byI.has(x.i))):filter==='cancelled'?a.cx.byI.has(x.i):filter==='slow'?a.slowL.includes(x):x.type===filter)));
   const rows=terms.length?byChip.filter(x=>matchQ(x,terms)):byChip;
   const c=$('#qcount');c.textContent=rows.length===entries.length?entries.length+' rows':rows.length+' of '+entries.length;c.className='pill'+(rows.length<entries.length?' info':'');
-  $('#rows').innerHTML=rows.map(x=>{const err=x.status>=400||x.status===0,sl=a.slowL.includes(x);const pc=err?(x.status>=500||x.status===0?'bad':'warn'):x.status>=300?'info':'ok';
-    return `<tr class="r ${selected===x.i?'sel':''}" data-i="${x.i}"><td class="st"><span class="pill ${pc}">${x.status||'ERR'}</span>${err&&curlOK(x)?`<button class="cb" data-c="${x.i}" title="Copy this failed request as a cURL command (secrets become $TOKEN-style placeholders)">cURL</button>`:''}</td><td class="mono">${esc(x.method)}</td><td class="url" title="${esc(x.url)}"><small>${esc(x.host)}</small> ${esc(x.path)}</td><td class="mono">${x.type}</td><td class="num">${(c=>c&&SWRISK.has(c.how)?`<span class="pill${c.risky?' warn':''}" title="${esc(swWhy(c))}">${esc(swPill(c))}</span>`:fmtB(x.size))(a.sw.byI.get(x.i))}</td><td class="num">${fmtMs(x.time)}</td><td><div class="wf"><i class="${err?'err':sl?'slow':''}" style="left:${x.start/total*100}%;width:${Math.max(.8,x.time/total*100)}%"></i></div></td></tr>`}).join('')||`<tr><td colspan="7" class="empty" style="padding:22px">${terms.length?'No requests match “'+esc(query.trim())+'”'+(filter!=='all'?' in '+esc(filter):'')+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'. Press Esc to clear the search.':'No requests match this filter'+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'.'}</td></tr>`;
+  $('#rows').innerHTML=rows.map(x=>{const cxl=a.cx.byI.get(x.i),err=x.status>=400||(x.status===0&&!cxl),sl=a.slowL.includes(x);const pc=err?(x.status>=500||x.status===0?'bad':'warn'):x.status>=300?'info':'ok';
+    return `<tr class="r ${selected===x.i?'sel':''}" data-i="${x.i}"><td class="st">${cxl?`<span class="pill" title="${esc(cxlWhy(cxl))}">cancelled</span>`:`<span class="pill ${pc}">${x.status||'ERR'}</span>`}${err&&curlOK(x)?`<button class="cb" data-c="${x.i}" title="Copy this failed request as a cURL command (secrets become $TOKEN-style placeholders)">cURL</button>`:''}</td><td class="mono">${esc(x.method)}</td><td class="url" title="${esc(x.url)}"><small>${esc(x.host)}</small> ${esc(x.path)}</td><td class="mono">${x.type}</td><td class="num">${(c=>c&&SWRISK.has(c.how)?`<span class="pill${c.risky?' warn':''}" title="${esc(swWhy(c))}">${esc(swPill(c))}</span>`:fmtB(x.size))(a.sw.byI.get(x.i))}</td><td class="num">${fmtMs(x.time)}</td><td><div class="wf"><i class="${err?'err':sl?'slow':''}" style="left:${x.start/total*100}%;width:${Math.max(.8,x.time/total*100)}%"></i></div></td></tr>`}).join('')||`<tr><td colspan="7" class="empty" style="padding:22px">${terms.length?'No requests match “'+esc(query.trim())+'”'+(filter!=='all'?' in '+esc(filter):'')+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'. Press Esc to clear the search.':'No requests match this filter'+(hostF!==null?' on '+(esc(hostF)||'(no host)'):'')+'.'}</td></tr>`;
   document.querySelectorAll('tr.r').forEach(r=>r.onclick=()=>{selected=+r.dataset.i;drawRows();detail(entries[selected])});
   document.querySelectorAll('button.cb').forEach(b=>b.onclick=ev=>{ev.stopPropagation();copyCurl(entries[+b.dataset.c])});
 }
@@ -1698,7 +1752,7 @@ function detail(x){
   const body=e.response?.content?.text,ini=initDetail(x);
   $('#detailPanel').style.display='';
   $('#detail').innerHTML=`<div class="grid" style="grid-template-columns:1fr 1fr">
-  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
+  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}${(c=>c?` <span class="pill">cancelled</span> ${esc(cxlWhy(c))}`:'')(view?.a?.cx?.byI.get(x.i))}</dd><dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
   ${ini.stack}
@@ -1835,13 +1889,14 @@ function copyCurl(x){const c=curlOf(x,curlKeep);copyText(c.cmd,curlKeep?'Copied 
 
 function summary(){
   const a=analyze(),red=$('#redact').value==='1',U=x=>red?x.host+x.path.split('?')[0]:x.url;
-  const L=['**HAR summary**',`- ${entries.length} requests, ${a.fail.length} failed, ${a.slowL.length} slow (≥ ${$('#slow').value} ms)`,'','**Environment**',...envLines(red),'','**Findings**',...a.F.map(f=>`- ${f[1]}: ${f[2]}`)];
+  const L=['**HAR summary**',`- ${entries.length} requests, ${a.fail.length} failed, ${a.slowL.length} slow (≥ ${$('#slow').value} ms)${a.cx.items.length?`, ${a.cx.items.length} cancelled by the page (not counted as failed)`:''}`,'','**Environment**',...envLines(red),'','**Findings**',...a.F.map(f=>`- ${f[1]}: ${f[2]}`)];
   if(a.cm){const c=a.cm,ds=c.items.filter(d=>d.kind!=='both');L.push('',`**Compared with a working HAR** (${base.name}, ${base.list.length} requests there, ${entries.length} here)`);
     if(!ds.length)L.push('- No differences in which endpoints were called, their status, timing, size or call count');
     ds.slice(0,12).forEach(d=>{const ex=d.x||d.g.xs[0];L.push(`- ${CMPK[d.kind][0]}: \`${d.g.method} ${red?ex.host+String(ex.path).split('?')[0]:ex.url}\`: ${d.text}`)});
     if(ds.length>12)L.push(`- …and ${ds.length-12} more`);
     const bo=c.items.filter(d=>d.kind==='both');if(bo.length)L.push(`- Failing in both, so probably not the cause: ${bo.slice(0,5).map(d=>'`'+d.g.method+' '+(d.x||d.g.xs[0]).host+String((d.x||d.g.xs[0]).path).split('?')[0]+'`').join(', ')}${bo.length>5?' …':''}`)}
   if(a.fail.length){L.push('','**Failed requests**');a.fail.slice(0,10).forEach(x=>L.push(`- \`${x.status||'ERR'} ${x.method} ${U(x)}\` at ${x.e.startedDateTime}${hdr(x.e.response?.headers,'x-request-id')?' (request id '+hdr(x.e.response.headers,'x-request-id')+')':''}`))}
+  if(a.cx.items.length){L.push('','**Cancelled by the page (not counted as failed)**');a.cx.items.slice(0,8).forEach(c=>L.push(`- \`${c.x.method} ${U(c.x)}\` at ${c.x.e.startedDateTime}: ${cxlWhy(c,red)}`));if(a.cx.items.length>8)L.push(`- …and ${a.cx.items.length-8} more`)}
   if(a.tr.all.length){L.push('','**Trace and request IDs**');
     if(!a.tr.withIds.length)L.push(`- None of the ${a.tr.all.length} failed or slow requests carried a request or trace ID. Use the timestamps.`);
     else{a.tr.withIds.slice(0,10).forEach(r=>L.push(`- \`${r.x.status||'ERR'} ${r.x.method} ${U(r.x)}\` at ${r.x.e.startedDateTime}: ${r.ids.map(d=>d.name+' `'+d.v+'`'+(d.dir==='up'?' (sent)':'')).join(', ')}`));
@@ -1877,6 +1932,7 @@ function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return
 function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
+  else if(s===0&&isCxl(x))r.push('Cancelled by the page (net::ERR_ABORTED): '+cxlWhy(cxlInfo().byI.get(x.i),true));
   else if(s===0)r.push('No response (status 0)'+(pf?.by?'; Blocked by failed CORS preflight':'')+(blockedBy(x)?'; Blocked by '+BLK[blockedBy(x)]+' (ERR_BLOCKED_BY_'+blockedBy(x)+')':''));else if(s>=500)r.push('Server error (5xx)');else if(s===401||s===403)r.push('Auth failure (401/403)');else if(s===429)r.push('Rate limited (429)');else if(s===404)r.push('Not found (404)');else if(s>=400)r.push('Client error (4xx)');
   const hb=hmap?.get(x.i);if(hb)r.push('Error in '+s+' body'+(hb[0].op?' ('+hb[0].op+')':'')+': '+hb.flatMap(h=>h.items).slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,160)).join('; '));
   const kb=kmap?.get(x.i);if(kb)r.push('Cookie dropped: '+kb.map(c=>ckName(c)+' ('+c.probs.map(p=>p.short).join(', ')+')').join('; '));
@@ -1895,7 +1951,7 @@ function issuesCSV(){
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
   const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI;
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
     return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
@@ -2025,7 +2081,7 @@ function cmpCls(s){return s===0?'err':s===101?'101':s===304||(s>=200&&s<300)?'ok
 function cmpStats(xs){
   const cnt=new Map();xs.forEach(x=>cnt.set(x.status,(cnt.get(x.status)||0)+1));
   const ok=xs.filter(x=>x.status>0&&x.status!==101&&!cmpStream(x)),dec=x=>{const c=x.e?.response?.content?.size;return typeof c==='number'&&isFinite(c)&&c>=0?c:-1};
-  return {n:xs.length,cnt,fails:xs.filter(x=>x.status>=400||x.status===0).length,dom:[...cnt].sort((p,q)=>q[1]-p[1]||p[0]-q[0])[0][0],
+  return {n:xs.length,cnt,fails:xs.filter(x=>x.status>=400||(x.status===0&&!isAborted(x))).length,dom:[...cnt].sort((p,q)=>q[1]-p[1]||p[0]-q[0])[0][0],
     tm:cmpMed(ok.map(x=>Math.max(0,+x.time||0))),sz:cmpMed(ok.filter(x=>cmpCls(x.status)==='ok'&&x.status!==304).map(dec).filter(v=>v>=0))};
 }
 function cmpSt(s){return [...s.cnt].sort((p,q)=>q[1]-p[1]||p[0]-q[0]).map(([k,n])=>(k||'ERR')+(n>1?' ×'+n:'')).join(', ')}
@@ -2044,7 +2100,7 @@ function cmpInfo(){
   H.forEach(h=>{const t=tBy.get(h.k);if(t){pairs.push([h,t]);used.add(t)}else left.push(h)});
   const loose=new Map();T.forEach(t=>{if(used.has(t))return;const k=t.method+' '+t.np;loose.has(k)?loose.get(k).push(t):loose.set(k,[t])});
   const onlyH=[];left.forEach(h=>{const c=loose.get(h.method+' '+h.np)||[],t=c.find(y=>!used.has(y)&&(h.np!=='/'||siteOf(bareHost(y.host))===siteOf(bareHost(h.host))));if(t){pairs.push([h,t]);used.add(t)}else onlyH.push(h)});
-  const firstBad=xs=>xs.find(x=>x.status>=400||x.status===0)||xs[0],items=[];
+  const firstBad=xs=>xs.find(x=>x.status>=400||(x.status===0&&!isAborted(x)))||xs[0],items=[];
   pairs.forEach(([h,t])=>{const a=cmpStats(h.xs),b=cmpStats(t.xs),r=[],sa=cmpSt(a),sb=cmpSt(b);
     if(a.fails&&!b.fails)r.push(['fail',`${sb} there → ${sa} here`]);
     else if(!a.fails&&b.fails)r.push(['fixed',`${sb} there → ${sa} here`]);
@@ -2239,7 +2295,11 @@ function makeSample(){
     ini(mk('GET','https://app.acmecloud.io/config/usage-banner.json',200,'text/html',1184,{wait:31,recv:1},{rt:'fetch',gap:0,enc:'br',wire:540,reqH:{accept:'application/json'},resH:{'cache-control':'no-cache'},body:SHELL}),api('loadUsageBanner',1940,'UsageBanner',2752)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),api('loadInvoices',1287,'BillingSummary',2398)),
     ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json','accept-encoding':'gzip, deflate, br, zstd',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')},post:'{"format":"csv","dataset":"members","columns":["email","role","seats","last_active"],"notify":"dana@northwind.co"}'}),api('startExport',1640,'onExportClick',2511)),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:60,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
+    // Requests the page cancelled, recorded the way Chrome does: status 0 with net::ERR_ABORTED. The usage forecast wraps its
+    // fetch in a 10-second AbortController timeout, and the forecast service never answered in time. Each one borrows its
+    // start from the gap of the request after it, so the rest of the timeline doesn't move.
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/usage/forecast?window=30d',0,'',0,{wait:9997,recv:-1},{rt:'fetch',gap:20,ip:'',err:'net::ERR_ABORTED'}),api('fetchWithTimeout',448,'UsageForecast',2876)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:40,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,reqH:tp('2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c','5e7a9c1b3d5f7a9c'),resH:{'x-request-id':'req_7Hc2M4bLq',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
     ini(mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),parser(PG,212)),
     // The customer's ad blocker stops the analytics call before it leaves the browser.
@@ -2265,8 +2325,13 @@ function makeSample(){
     // and the page loses its padlock: mixed content, along with the legacy badge script below.
     mk('GET','https://app.acmecloud.io/integrations/icons/slack.png',301,'text/html',0,{wait:27,recv:1},{rt:'image',st:'Moved Permanently',gap:0,auth:'',loc:'http://static.acmecloud.io/integrations/slack.png',resH:{'cache-control':'public, max-age=3600'}}),
     mk('GET','http://static.acmecloud.io/integrations/slack.png',200,'image/png',4210,{wait:36,recv:2},{rt:'image',st:'OK',gap:0,auth:'',dns:21,conn:26,ip:'104.18.26.7',resH:{'cache-control':'public, max-age=86400'}}),
+    // The customer types "invoice" into the search box. The search box aborts the previous call on every keystroke, so the
+    // first two searches end as ERR_ABORTED the moment the next one starts.
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/search?q=inv',0,'',0,{wait:147,recv:-1},{rt:'fetch',gap:100,ip:'',err:'net::ERR_ABORTED'}),api('searchOrg',1990,'onQueryChange',2931)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/search?q=invo',0,'',0,{wait:157,recv:-1},{rt:'fetch',gap:150,ip:'',err:'net::ERR_ABORTED'}),api('searchOrg',1990,'onQueryChange',2931)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/search?q=invoice',200,'application/json',1842,{wait:134,recv:3},{rt:'fetch',gap:160,enc:'gzip',wire:690,resH:{'x-request-id':'req_7Hc2R4sQx'},body:'{"results":[{"type":"invoice","id":"inv_20931","title":"Invoice INV-20931"}],"total":1}'}),api('searchOrg',1990,'onQueryChange',2931)),
     // Saving org settings: the API's preflight doesn't allow PATCH or the custom client header, so the browser blocks the call.
-    ini(mk('OPTIONS','https://api.acmecloud.io/v2/orgs/org_northwind/settings',204,'',0,{wait:34,recv:1},{rt:'preflight',st:'No Content',gap:700,reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'PATCH','access-control-request-headers':'authorization,content-type,x-acme-client'},resH:{'access-control-allow-origin':'https://app.acmecloud.io','access-control-allow-methods':'GET, POST, PUT, DELETE','access-control-allow-headers':'authorization, content-type','access-control-max-age':'600',vary:'Origin'}}),pre('https://api.acmecloud.io/v2/orgs/org_northwind/settings')),
+    ini(mk('OPTIONS','https://api.acmecloud.io/v2/orgs/org_northwind/settings',204,'',0,{wait:34,recv:1},{rt:'preflight',st:'No Content',gap:290,reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'PATCH','access-control-request-headers':'authorization,content-type,x-acme-client'},resH:{'access-control-allow-origin':'https://app.acmecloud.io','access-control-allow-methods':'GET, POST, PUT, DELETE','access-control-allow-headers':'authorization, content-type','access-control-max-age':'600',vary:'Origin'}}),pre('https://api.acmecloud.io/v2/orgs/org_northwind/settings')),
     ini(mk('PATCH','https://api.acmecloud.io/v2/orgs/org_northwind/settings',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:6,ip:'',reqH:{origin:'https://app.acmecloud.io','content-type':'application/json','x-acme-client':'web/4.12.0'},post:'{"name":"Northwind","default_role":"member","sso":{"enforce":true,"provider":"okta","client_id":"0oa8f2northwind","client_secret":"nw_okta_cs_7Rk2Pq9Xv4Lm1Zt8"}}'}),api('saveSettings',1586,'onSettingsSubmit',2580)),
     // Avatar upload: the uploads host doesn't route OPTIONS at all (405, no CORS headers).
     ini(mk('OPTIONS','https://uploads.acmecloud.io/v1/avatars',405,'text/plain',18,{wait:27,recv:1},{rt:'preflight',st:'Method Not Allowed',gap:500,dns:20,conn:26,ssl:35,ip:'104.18.24.12',reqH:{origin:'https://app.acmecloud.io','access-control-request-method':'POST','access-control-request-headers':'authorization'},resH:{allow:'POST','cf-ray':'8e4f2b1d0c6a5f17-SEA'},body:'Method Not Allowed'}),pre('https://uploads.acmecloud.io/v1/avatars')),
@@ -2277,7 +2342,9 @@ function makeSample(){
     ini(mk('GET','https://api.statusloop.io/v2/pages/acmecloud/summary',0,'',0,{wait:-1,recv:-1},{rt:'fetch',gap:30,ip:'',err:'net::ERR_BLOCKED_BY_CSP'}),{type:'script',stack:{callFrames:[fr('loadSummary','https://cdn.statusloop.io/widget/v2/statusloop.js',0,4810),fr('mount','https://cdn.statusloop.io/widget/v2/statusloop.js',0,6122)]}}),
     // Customer clicks Reports and gets bounced through SSO and back again: a login redirect loop. The callback sets the session
     // cookie with SameSite=None but no Secure, so Chrome drops it and the next page sends the user back to log in.
-    ini(mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:48,recv:1},{rt:'document',st:'Found',gap:900,loc:'/login?next=%2Freports%2Fweekly'}),{type:'other'}),
+    // The activity feed was still loading when the customer clicked Reports, so the navigation cancelled it.
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/activity?limit=100',0,'',0,{wait:597,recv:-1},{rt:'fetch',gap:300,ip:'',err:'net::ERR_ABORTED'}),api('loadActivity',2214,'ActivityFeed',3018)),
+    ini(mk('GET','https://app.acmecloud.io/reports/weekly',302,'text/html',0,{wait:48,recv:1},{rt:'document',st:'Found',gap:600,loc:'/login?next=%2Freports%2Fweekly'}),{type:'other'}),
     mk('GET','https://app.acmecloud.io/login?next=%2Freports%2Fweekly',302,'text/html',0,{wait:36,recv:1},{rt:'document',st:'Found',gap:60,loc:'https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback'}),
     mk('GET','https://sso.acmecloud.io/oauth/authorize?client_id=web&redirect_uri=https%3A%2F%2Fapp.acmecloud.io%2Fauth%2Fcallback',302,'text/html',0,{wait:92,recv:1},{rt:'document',st:'Found',gap:50,dns:19,conn:24,ssl:33,ip:'104.18.23.9',loc:'https://app.acmecloud.io/auth/callback?code=c_9f2Kx1'}),
     mk('GET','https://app.acmecloud.io/auth/callback?code=c_9f2Kx1',302,'text/html',0,{wait:118,recv:1},{rt:'document',st:'Found',gap:150,loc:'/reports/weekly',sc:['acme_session=s%3A9f2Kx1.Qm8vT3yLr0; Path=/; HttpOnly; SameSite=None','__Host-acme_csrf=c4b1e8a7; Path=/; Secure; HttpOnly; SameSite=Lax']}),
@@ -2311,7 +2378,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];cxlMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
