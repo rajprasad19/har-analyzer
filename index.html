@@ -155,6 +155,8 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 @media (max-width:600px){.hj .hop .u small{display:none}}
 .mt>b{overflow-wrap:anywhere}.mt pre.out{white-space:pre-wrap;word-break:break-word}.mt .probs .mono{overflow-wrap:anywhere}
 @media (max-width:600px){.mt .hop .u small{display:none}}
+.bh>b{overflow-wrap:anywhere}.bh pre.out{white-space:pre-wrap;word-break:break-word}.bh .probs .mono{overflow-wrap:anywhere}
+@media (max-width:600px){.bh .hop .u small{display:none}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
 .env .kv{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:7px 14px}
@@ -279,7 +281,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -311,7 +313,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;cxlMemo=null;mtMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -326,8 +328,9 @@ function analyze(){
   const by=a=>[...new Set(a.map(x=>x.host))].join(', ');
   const mx=mxInfo(),mx0=s0.filter(x=>mx.active.some(m=>m.x===x)||mx.down.some(m=>m.hard&&m.y===x)).length;
   const cs=cspInfo(),cs0=s0.filter(x=>cs.blockedX.includes(x)).length;
+  const bh=bhInfo(),bh0=s0.filter(x=>bh.byI.get(x.i)?.x===x).length;
   if(s5.length)F.push(['bad',`${s5.length} server error${s5.length>1?'s':''} (5xx)`,`The server failed to handle these requests (${by(s5)}). That points to the backend, not the customer's browser. Escalate to engineering with the timestamps and request IDs.`]);
-  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()+(mx0?` ${mx0===s0.length?(s0.length>1?'All of them were':'It was'):mx0+' of them '+(mx0>1?'were':'was')} plain http:// on an https page, so the browser blocked ${mx0>1?'them':'it'} as mixed content. See Mixed content.`:'')+(cs0?` ${cs0===s0.length?(s0.length>1?'All of them were':'It was'):cs0+' of them '+(cs0>1?'were':'was')} refused by the page's Content-Security-Policy, so ${cs0>1?'those never':'that one never'} left the browser. See Content-Security-Policy.`:'')]);
+  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()+(mx0?` ${mx0===s0.length?(s0.length>1?'All of them were':'It was'):mx0+' of them '+(mx0>1?'were':'was')} plain http:// on an https page, so the browser blocked ${mx0>1?'them':'it'} as mixed content. See Mixed content.`:'')+(cs0?` ${cs0===s0.length?(s0.length>1?'All of them were':'It was'):cs0+' of them '+(cs0>1?'were':'was')} refused by the page's Content-Security-Policy, so ${cs0>1?'those never':'that one never'} left the browser. See Content-Security-Policy.`:'')+(bh0?` ${bh0===s0.length?(s0.length>1?'All of them were':'It was'):bh0+' of them '+(bh0>1?'were':'was')} refused because of the response's own headers (net::ERR_BLOCKED_BY_RESPONSE), so the server did answer and it isn't CORS or the network. See Blocked by response headers.`:'')]);
   if(cf.length){const c=cf[0],b=c.blocked!==null?entries[c.blocked]:null;F.push(['bad',`${cf.length} CORS preflight failure${cf.length>1?'s':''}`,`The preflight for ${c.reqM||'the request'} ${shortU(c.x.url)} from ${c.origin||'an unknown origin'} failed: ${c.probs.map(p=>p.short).join('; ')}. ${b&&b.status===0?`The browser then blocked the ${b.method} (status 0).`:b?`The ${b.method} that followed got ${b.status}.`:`The ${c.reqM||'real request'} was never sent.`} The API needs to ${c.need}.${cf.length>1?` ${cf.length-1} more below.`:''} The exact headers to return are listed under CORS preflights.`])}
   if(cs.enfX.length){const n=cs.enfX.length,v=cs.enforce[0],k=mxRole(v.x).k,nb=cs.blockedX.length,gs=cs.groups.filter(g=>g.mode==='enforce');
     F.push([nb?'bad':'warn',`${n} request${n>1?'s':''} blocked by the page's Content-Security-Policy`,`First: the ${k} to ${shortU(v.x.url)} from ${shortU(v.doc.x.url)} isn't allowed by ${v.used}${cspFall(v)}. ${v.st==='blocked'?'The browser refused it before it left (status 0), so the server never saw it and the integration that needed it just doesn\'t load.':'This HAR has a response for it, so the browser that recorded it let it through, but with this policy browsers block it. Check whether the policy changed since the capture.'} Add ${v.add} to ${v.fixN}.${gs.length>1?` ${gs.length-1} more directive${gs.length>2?'s':''} block${gs.length>2?'':'s'} something too.`:''} That's the quick answer to "the new integration doesn't load" after a CSP change: the fix is the CSP header the server sends with the page, not the integration or the customer's browser. The exact directive to send is under Content-Security-Policy.`])}
@@ -336,6 +339,7 @@ function analyze(){
   if(hid.length){const h=hid[0],st=[...new Set(hid.map(y=>y.x.status))].join('/'),gq=hid.some(y=>y.gql);F.push(['bad',`${hid.length} error${hid.length>1?'s':''} hidden inside ${st} response${hid.length>1?'s':''}`,`${hid.length>1?'These requests':'This request'} returned ${st}, so ${hid.length>1?'they don\'t':'it doesn\'t'} count as failed, but the JSON body says something went wrong. First: ${h.x.method} ${shortU(h.x.url)}${h.op?' ('+h.op+')':''}: "${clip(h.items[0].msg,140).replace(/[.!]+$/,'')}". This is often the real bug behind "the page loads but my data never shows up" or a button that silently does nothing. Escalate with the endpoint${gq?', the GraphQL operation':''} and the error message, not the status code.${hid.length>1?` ${hid.length-1} more below.`:''}`])}
   const hj=hjInfo();if(hj.items.length)F.push(hjFinding(hj));
   const mt=mtInfo();if(mt.items.length)F.push(mtFinding(mt));
+  if(bh.items.length)F.push(bhFinding(bh));
   if(lv.failed.length){const f=lv.failed[0],n=lv.failed.length,ws=lv.failed.every(c=>c.kind==='ws'),sse=lv.failed.every(c=>c.kind==='sse'),lbl=ws?'WebSocket connection':sse?'event stream':'live connection';
     F.push(['bad',`${n} ${lbl}${n>1?'s':''} that never opened`,`First: ${f.kind==='ws'?'the WebSocket to':'the event stream from'} ${f.ep}. ${liveWhy(f).d} Live updates, chat and notifications stop quietly when this happens, often with nothing on screen but stale data, so it's the first thing to check on "live updates stopped working".${n>1?` ${n-1} more under Live connections.`:' Details under Live connections.'}`])}
   const rc=redirectChains().filter(c=>c.loop||c.n>=3).sort((p,q)=>(!!q.loop-!!p.loop)||q.n-p.n);
@@ -406,7 +410,7 @@ function analyze(){
   if(cx.items.length)F.push(cxlFinding(cx));
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt};A.tr=traceRows(A);return A;
+  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -682,6 +686,95 @@ function mtHTML(v){
   <ul class="probs"><li><span class="pill ${v.sev}">got</span><span class="mono">${esc(v.mime||'(none)')}${v.nos?' · nosniff':''}</span></li><li><span class="pill ok">needs</span><span class="mono">${esc(v.need)}</span></li>${v.title?`<li><span class="pill">title</span><span>${esc(v.title)}</span></li>`:''}<li><span class="pill info">fix</span><span>${esc(mtFix(v))}</span></li></ul>
   <span class="lbl">What the customer's console says</span><pre class="out">${esc(mtConsole(v))}</pre>
   <ol class="hops">${o!==x?hop(o,'•','<span class="pill">asked for</span>'):''}${hop(x,o!==x?'↳':'•','<span class="pill">open body</span>')}</ol></div>`;
+}
+
+// Blocked by the response's own headers: the server answered, but its headers told the browser this page may not use the
+// response, so Chrome records status 0 with net::ERR_BLOCKED_BY_RESPONSE and it gets chased as CORS or a network problem.
+// Iframes: CSP frame-ancestors (which wins over X-Frame-Options when both are sent), else X-Frame-Options DENY, SAMEORIGIN
+// from another origin, or conflicting values (Chrome falls back to DENY; ALLOW-FROM is ignored). Cross-origin no-cors
+// subresources (images, media, and scripts and stylesheets without the crossorigin attribute): Cross-Origin-Resource-Policy
+// same-origin, or same-site from another site. On a page that sends Cross-Origin-Embedder-Policy: require-corp, a no-cors
+// subresource with no CORP is treated as same-origin, and a cross-origin iframe needs its own COEP and CORP: cross-origin.
+// The page is the last top-level navigation that landed before the request. When the HAR kept no headers for a request
+// Chrome refused this way, the likely header is inferred from what was refused and the page's own COEP.
+function bhErr(x){return /ERR_BLOCKED_BY_RESPONSE/i.test(String(x.e.response?._error??x.e._error??''))}
+function bhMode(x){const h=x.e.request?.headers,m=hdr(h,'sec-fetch-mode').toLowerCase(),d=hdr(h,'sec-fetch-dest').toLowerCase(),rt=String(x.e._resourceType||'').toLowerCase();
+  if(d==='iframe'||d==='frame')return 'frame';if(mxTop(x))return '';if(rt==='document')return 'frame';
+  if(m)return m==='no-cors'?'no-cors':'';
+  if(/^(image|media|script|stylesheet|texttrack)$/.test(rt))return hdr(h,'origin')?'':'no-cors';
+  if(rt)return '';return {img:'no-cors',js:'no-cors',css:'no-cors'}[x.type]||''}
+function bhURL(u){try{const y=new URL(u);return /^https?:$/.test(y.protocol)?y:null}catch{return null}}
+function bhCOEP(doc){const v=hdr(doc?.e.response?.headers,'cross-origin-embedder-policy').split(';')[0].trim().toLowerCase();return v==='require-corp'||v==='credentialless'?v:''}
+function bhInfo(){
+  if(bhMemo)return bhMemo;
+  const ord=entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i),after=(y,x)=>y.start>x.start||(y.start===x.start&&y.i>x.i);
+  const docs=ord.filter(x=>mxTop(x)&&x.status>=200&&x.status<300&&bhURL(x.url)),items=[];
+  ord.forEach(x=>{if(isExt(x.url)||(x.status>=300&&x.status<400)||isAborted(x))return;const mode=bhMode(x);if(!mode)return;
+    const u=bhURL(x.url);if(!u)return;let doc=null;for(const d of docs){if(!after(x,d))break;doc=d}
+    const pu=doc?bhURL(doc.url):null,rh=x.e.response?.headers,hasH=Array.isArray(rh)&&rh.some(h=>!/^(content-type|date)$/i.test(String(h?.name||''))),err=bhErr(x);
+    if(!pu&&!err)return;
+    const same=!!pu&&u.origin===pu.origin,sameSite=!!pu&&u.protocol===pu.protocol&&siteOf(bareHost(u.hostname))===siteOf(bareHost(pu.hostname));
+    const coep=pu?bhCOEP(doc):'',corp=hdr(rh,'cross-origin-resource-policy').trim().toLowerCase(),corpOK=v=>v==='cross-origin'||(v==='same-site'&&sameSite)||(v==='same-origin'&&same);
+    const v={x,mode,k:mode==='frame'?'iframe':mxRole(x).k,doc,page:pu?pu.origin:'',host:u.host,origin:u.origin,own:sameSite,coep,st:x.status===0?'blocked':'let'};
+    let hit=null;
+    if(hasH&&pu&&mode==='frame'){
+      const fa=rh.filter(h=>String(h?.name||'').toLowerCase()==='content-security-policy').flatMap(h=>cspParse(h.value)).filter(d=>d.has('frame-ancestors'));
+      const xr=hdr(rh,'x-frame-options').trim(),xv=[...new Set(xr.split(',').map(s=>s.trim().toLowerCase()).filter(s=>s==='deny'||s==='sameorigin'))];
+      if(fa.length){const bad=fa.find(d=>!d.get('frame-ancestors').some(t=>t.toLowerCase()!=="'none'"&&cspMatch(t,pu,u,true)));
+        if(bad){const toks=bad.get('frame-ancestors');hit={kind:'fa',hn:'Content-Security-Policy',hv:'frame-ancestors '+(toks.length?toks.join(' '):"'none'"),toks,none:!toks.some(t=>t.toLowerCase()!=="'none'"),ign:xr}}}
+      else if(xv.length>1)hit={kind:'xfo',xk:'conflict',hn:'X-Frame-Options',hv:xr};
+      else if(xv[0]==='deny')hit={kind:'xfo',xk:'deny',hn:'X-Frame-Options',hv:xr};
+      else if(xv[0]==='sameorigin'&&!same)hit={kind:'xfo',xk:'sameorigin',hn:'X-Frame-Options',hv:xr};
+      if(!hit&&coep&&!same){const needCorp=coep==='require-corp'&&!corpOK(corp||'same-origin');
+        if(!bhCOEP(x))hit={kind:'coep',fk:'coep',hn:'Cross-Origin-Embedder-Policy',hv:'(none on the iframe)',needCorp};
+        else if(needCorp)hit={kind:'coep',fk:'corp',hn:'Cross-Origin-Resource-Policy',hv:corp||'(none)',needCorp}}}
+    else if(hasH&&pu&&mode==='no-cors'&&!same){
+      if(corp==='same-origin'||(corp==='same-site'&&!sameSite))hit={kind:'corp',hn:'Cross-Origin-Resource-Policy',hv:corp,scheme:corp==='same-site'&&siteOf(bareHost(u.hostname))===siteOf(bareHost(pu.hostname))};
+      else if(!corpOK(corp)&&coep==='require-corp')hit={kind:'coep',fk:'sub',hn:'Cross-Origin-Resource-Policy',hv:corp||'(none)'}}
+    if(!hit&&err)hit={kind:'unk',guess:mode==='frame'?'frame':coep==='require-corp'&&!same?'coep':'corp',hn:'',hv:''};
+    if(!hit)return;
+    Object.assign(v,hit,{sev:x.status===0||mode==='frame'?'bad':'warn'});items.push(v)});
+  const byI=new Map(items.map(v=>[v.x.i,v]));
+  return bhMemo={items,byI,xs:items.map(v=>v.x),blockedX:items.filter(v=>v.x.status===0).map(v=>v.x)};
+}
+function bhHdr(v){return v.kind==='unk'?'':v.hn+': '+v.hv}
+function bhTitle(v){return {fa:'CSP frame-ancestors',xfo:'X-Frame-Options',corp:'Cross-Origin-Resource-Policy',coep:'Cross-Origin-Embedder-Policy',unk:'Response headers not in HAR'}[v.kind]}
+function bhWhy(v){const pg=v.page||'this page';
+  if(v.kind==='fa')return `Its Content-Security-Policy sends ${v.hv}, which ${v.none?'lets no page frame it':`doesn't include ${pg}`}.${v.ign?` It also sends X-Frame-Options: ${v.ign}, but browsers ignore that when frame-ancestors is present, so changing it alone won't help.`:''}`;
+  if(v.kind==='xfo')return v.xk==='deny'?`It sends X-Frame-Options: ${v.hv}, so no page may show it in a frame, not even one on its own site.`:v.xk==='conflict'?`It sends X-Frame-Options with conflicting values (${v.hv}), and Chrome falls back to DENY, so no page may frame it.`:`It sends X-Frame-Options: ${v.hv}, so only pages on ${v.origin} may show it in a frame, and this page is on ${pg}.`;
+  if(v.kind==='corp')return v.hv==='same-origin'?`It sends Cross-Origin-Resource-Policy: same-origin, so only pages on ${v.origin} may use it, and this page is on ${pg}.`:`It sends Cross-Origin-Resource-Policy: same-site, so only pages on ${v.scheme?'the https version of ':''}${siteOf(bareHost(v.host))} may use it, and this page is on ${pg}.`;
+  if(v.kind==='coep')return v.fk==='sub'?`The page sends Cross-Origin-Embedder-Policy: require-corp, so every cross-origin ${v.k} it loads without CORS has to opt in with a Cross-Origin-Resource-Policy header, and ${v.host} ${v.hv==='(none)'?'sends none':'sends '+v.hv}.`
+    :`The page sends Cross-Origin-Embedder-Policy: ${v.coep}, so a cross-origin iframe has to send its own Cross-Origin-Embedder-Policy${v.needCorp?' and Cross-Origin-Resource-Policy: cross-origin':''}, and ${v.host} ${v.fk==='coep'?"doesn't send COEP":'sends '+(v.hv==='(none)'?'no CORP':'CORP: '+v.hv)}.`;
+  const g={frame:'X-Frame-Options or a CSP frame-ancestors directive on the framed page',coep:`the page's Cross-Origin-Embedder-Policy: require-corp, which needs ${v.host} to send Cross-Origin-Resource-Policy`,corp:`a Cross-Origin-Resource-Policy header on ${v.host}'s response`}[v.guess];
+  return `Chrome refused it with net::ERR_BLOCKED_BY_RESPONSE, but this HAR didn't keep the response headers, so the exact one isn't shown. For ${v.guess==='frame'?'an iframe':'a '+v.k} like this it's almost always ${g}.`}
+function bhWho(v){return v.own?`Your own server at ${v.host}`:`Whoever runs ${v.host}`}
+function bhFix(v){const pg=v.page||'the page\'s origin',p=shortU(v.x.url);
+  if(v.kind==='fa')return `${bhWho(v)} has to add ${pg} to frame-ancestors in the Content-Security-Policy it sends on ${p}${v.own?'':'. Embed vendors usually have an "allowed domains" setting for this'}. Nothing on the page's side can override it.`;
+  if(v.kind==='xfo')return `${bhWho(v)} has to stop sending X-Frame-Options on ${p} and send Content-Security-Policy: frame-ancestors 'self' ${pg} instead${v.own?'':'. Embed vendors usually have an "allowed domains" setting for this'}. Nothing on the page's side can override it.`;
+  if(v.kind==='corp')return `${bhWho(v)} has to send Cross-Origin-Resource-Policy: cross-origin on files meant to be used by other sites. Or the page loads it in CORS mode (the crossorigin attribute) and ${v.host} answers with Access-Control-Allow-Origin: ${pg}, since CORP isn't checked for CORS requests.`;
+  if(v.kind==='coep')return v.fk==='sub'?`Either ${v.host} sends Cross-Origin-Resource-Policy: cross-origin on it, or the page loads it with the crossorigin attribute and ${v.host} answers with Access-Control-Allow-Origin. If ${v.host} can't change, the page's own server can send Cross-Origin-Embedder-Policy: credentialless instead of require-corp.`
+    :`${bhWho(v)} has to send Cross-Origin-Embedder-Policy: require-corp${v.needCorp?' and Cross-Origin-Resource-Policy: cross-origin':''} on ${p}. Otherwise the page's own server has to stop sending COEP, or the page adds the credentialless attribute to the iframe (Chrome only).`;
+  return `Ask the customer for the console error, which names the header, or for a HAR with response headers. The fix is a header on ${v.host}'s response${v.guess==='coep'?' or the page\'s own COEP':''}, not CORS, a firewall or the network.`}
+function bhConsole(v){const u=v.x.url,R=`${v.x.method} ${u} net::ERR_BLOCKED_BY_RESPONSE`;
+  if(v.kind==='fa')return `Refused to frame '${u}' because an ancestor violates the following Content Security Policy directive: "${v.hv}".`;
+  if(v.kind==='xfo')return v.xk==='conflict'?`Refused to display '${u}' in a frame because it set multiple 'X-Frame-Options' headers with conflicting values ('${v.hv}'). Falling back to 'deny'.`:`Refused to display '${u}' in a frame because it set 'X-Frame-Options' to '${v.xk}'.`;
+  if(v.kind==='corp')return R+(v.hv==='same-origin'?'.NotSameOrigin':'.NotSameSite');
+  if(v.kind==='coep')return R+(v.fk==='coep'?'.CoepFrameResourceNeedsCoepHeader':'.NotSameOriginAfterDefaultedToSameOriginByCoep');
+  return R}
+function bhShort(v){return v.kind==='unk'?`Blocked by its response headers (net::ERR_BLOCKED_BY_RESPONSE; headers not in the HAR): fix is on ${v.host}`:`Blocked by response headers: ${bhHdr(v)}${v.kind==='coep'?' under the page\'s COEP '+v.coep:''}; ${v.kind==='coep'&&v.fk==='sub'?v.host+' or the page':v.host} has to change it`}
+function bhFinding(b){
+  const n=b.items.length,v=b.items[0],fr=b.items.filter(y=>y.mode==='frame').length,pl=(c,w)=>c+' '+w+(c>1?'s':''),rest=n-fr,ks=[...new Set(b.items.filter(y=>y.mode!=='frame').map(y=>y.k))],rk=ks.length===1&&/^(image|script|stylesheet)$/.test(ks[0])?ks[0]:'resource';
+  const lead=v.x.status===0?'It shows up as status 0 (net::ERR_BLOCKED_BY_RESPONSE), so it looks like CORS or a network failure, but the server did answer: its own headers told the browser this page may not use it.':`This HAR has a ${v.x.status} for it, but the browser won't let the page use it.`;
+  return [b.items.some(y=>y.sev==='bad')?'bad':'warn',`${[fr?pl(fr,'iframe'):'',rest?pl(rest,rk):''].filter(Boolean).join(' and ')} blocked by ${n>1?'their':'its'} own response headers`,
+    `First: the ${v.k} ${shortU(v.x.url)}${v.page?' on '+v.page:''}. ${bhWhy(v)} ${lead} ${bhFix(v)}${fr?' That\'s the usual answer to "the embed is blank".':''}${n>1?` ${n-1} more under Blocked by response headers.`:' Details under Blocked by response headers.'}`]}
+function bhHTML(v){
+  const x=v.x,pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',ul=u=>{try{const y=new URL(u);return `<small>${y.protocol==='http:'?'http://':''}${esc(y.host)}</small> ${esc(y.pathname+y.search)}`}catch{return esc(u)}};
+  const pg=v.doc?`<li class="hop ghost" title="${esc(v.doc.url)}"><span class="arr">•</span><span class="pill ok">page</span><span class="u">${ul(v.doc.url)}</span>${v.coep?`<span class="pill">COEP ${esc(v.coep)}</span>`:''}</li>`:'';
+  const hop=`<li class="hop" data-i="${x.i}" tabindex="0" title="${esc(x.url)}"><span class="arr">${pg?'↳':'•'}</span><span class="pill ${pc(x.status)}">${x.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(x.method)}</b> ${ul(x.url)}</span><span class="pill ${v.sev}">${x.status===0?'blocked':'refused'}</span></li>`;
+  return `<div class="chain ${v.sev} bh"><b>${esc(bhTitle(v))} · ${esc(v.k)} ${esc(shortU(x.url))}</b><span class="why">${esc(v.x.status===0?'Refused by the browser because of the response\'s own headers (status 0).':'The response arrived, but the browser won\'t let the page use it.')}</span>
+  <ul class="probs">${v.kind!=='unk'?`<li><span class="pill ${v.sev}">header</span><span class="mono">${esc(bhHdr(v))}</span></li>`:''}<li><span class="pill">page</span><span class="mono">${esc(v.page||'unknown')}</span></li><li><span class="pill ${v.sev}">✕</span><span>${esc(bhWhy(v))}</span></li><li><span class="pill info">fix</span><span>${esc(bhFix(v))}</span></li></ul>
+  <span class="lbl">What the customer's console says</span><pre class="out">${esc(bhConsole(v))}</pre>
+  <ol class="hops">${pg}${hop}</ol></div>`;
 }
 
 // CORS preflights: an OPTIONS with Access-Control-Request-Method (or Chrome's "preflight" type) is checked the way the browser would:
@@ -1775,6 +1868,7 @@ function render(){
   ${a.hj.items.length?`<h3 class="sec">HTML instead of JSON · ${a.hj.items.length} call${a.hj.items.length>1?'s':''}</h3><div class="chains">${a.hj.items.slice(0,8).map(hjHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every fetch or XHR call that expected JSON (an Accept header asking for it, a JSON request body, or an API-style URL) and got an HTML page back. Each page is sorted by its title, headings, form fields, status, headers and where it came from. A redirected call shows what the app asked for and where it ended up. Click a request to see the page it got.${a.hj.items.length>8?` Showing 8 of ${a.hj.items.length}. All of them are in the CSV.`:''}</p>`:''}
   ${a.mt.items.length?(()=>{const v=a.mt,ns=v.items.filter(y=>y.k==='script').length,nc=v.items.length-ns,pl=(c,w)=>c+' '+w+(c>1?'s':'');
     return `<h3 class="sec">Wrong MIME type · ${[ns?pl(ns,'script'):'',nc?pl(nc,'stylesheet'):''].filter(Boolean).join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(mtHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every script and stylesheet that came back 2xx with a Content-Type the browser won't run or apply, checked the way Chrome does: with X-Content-Type-Options: nosniff a script needs a JavaScript type, a module script always does, and a stylesheet needs text/css. Each one is sorted by what came back and how it got there. Click a request to see what it really contained.${v.items.length>8?` Showing 8 of ${v.items.length}. All of them are in the CSV.`:''}</p>`})():''}
+  ${a.bh.items.length?`<h3 class="sec">Blocked by response headers · ${a.bh.items.length}</h3><div class="chains">${a.bh.items.slice(0,8).map(bhHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Requests the server answered, but whose own headers told the browser this page may not use the response: X-Frame-Options and CSP frame-ancestors on iframes, Cross-Origin-Resource-Policy on images, scripts, stylesheets and media loaded without CORS, and the page's Cross-Origin-Embedder-Policy. Chrome records these as status 0 with net::ERR_BLOCKED_BY_RESPONSE, so they look like CORS or a network failure. Each one names the header, its value and whose server has to change it.${a.bh.items.length>8?` Showing 8 of ${a.bh.items.length}. All of them are in the CSV.`:''}</p>`:''}
   ${a.rc.length?`<h3 class="sec">Redirect chains · ${a.rc.length}</h3><div class="chains">${a.rc.map(chainHTML).join('')}</div>`:''}
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
   ${a.mx.items.length?(()=>{const v=a.mx,parts=[v.active.length?v.active.length+' active':'',v.down.length?v.down.length+' https → http':'',v.passive.length?v.passive.length+' passive':''].filter(Boolean);
@@ -1854,6 +1948,7 @@ function detail(x){
   ${curlHTML(x)}
   ${(()=>{const h=view?.a?.hj?.byI.get(x.i);return h?`<h3 class="sec">HTML instead of JSON</h3><div class="finding ${h.sev}"><div><b>${esc(HJK[h.kind][0])}${h.title?' · '+esc(h.title):''}</b><span>${esc((h.x!==x?`This call was redirected to ${shortU(h.x.url)}, which sent an HTML page. `:'')+`Expected JSON (${h.why}). It looks like ${HJK[h.kind][1]}. `+HJK[h.kind][2])}</span></div></div>`:''})()}
   ${(()=>{const v=view?.a?.mt?.byI.get(x.i);return v?`<h3 class="sec">Wrong MIME type</h3><div class="finding ${v.sev}"><div><b>${esc(MTK[v.cause][0])} · ${esc(mtWhat(v))} served ${esc(v.mime?'as '+v.mime:'with no Content-Type')}</b><span>${esc((v.x!==x?`This request was redirected to ${shortU(v.x.url)}, which sent the response. `:'')+`It needs ${v.need}${v.nos?' and the response sets X-Content-Type-Options: nosniff':''}, so ${mtHow(v)}. It looks like ${MTK[v.cause][1]}. `+mtFix(v))}</span></div></div>`:''})()}
+  ${(()=>{const v=view?.a?.bh?.byI.get(x.i);return v?`<h3 class="sec">Blocked by response headers</h3><div class="finding ${v.sev}"><div><b>${esc(bhTitle(v))}${v.kind!=='unk'?' · <span class="mono">'+esc(bhHdr(v))+'</span>':''}</b><span>${esc(bhWhy(v)+' '+bhFix(v))}</span></div></div>`:''})()}
   ${body?`<h3 class="sec">Response body</h3><pre class="out">${esc(body.length>3000?body.slice(0,3000)+'\n… (truncated)':body)}</pre>`:''}</div>
   <div><h3 class="sec">Request headers</h3>${H(e.request.headers,1)}<h3 class="sec">Response headers</h3>${H(e.response?.headers)}</div></div>`;
   curlBind(x);
@@ -2003,6 +2098,7 @@ function summary(){
   if(a.hid.length){L.push('','**Errors inside 2xx responses**');a.hid.slice(0,10).forEach(h=>L.push(`- \`${h.x.status} ${h.x.method} ${U(h.x)}\`${h.op?' ('+(h.gql?'GraphQL ':'')+h.op+')':''} at ${h.x.e.startedDateTime}: ${h.items.slice(0,3).map(it=>(it.code?'['+it.code+'] ':'')+clip(it.msg,200)+(it.path?' (at '+it.path+')':'')).join('; ')}${h.items.length>3?'; +'+(h.items.length-3)+' more':''}${hdr(h.x.e.response?.headers,'x-request-id')?' (request id '+hdr(h.x.e.response.headers,'x-request-id')+')':''}`));if(a.hid.length>10)L.push(`- …and ${a.hid.length-10} more`)}
   if(a.hj.items.length){L.push('','**HTML instead of JSON**');a.hj.items.slice(0,8).forEach(h=>L.push(`- \`${h.x.status} ${h.o.method} ${U(h.o)}\`${h.o!==h.x?' → `'+U(h.x)+'`':''} at ${h.o.e.startedDateTime}: ${hjLbl(h.kind)}${h.title?' titled "'+h.title+'"':h.h1?' headed "'+h.h1+'"':''} (${h.mime||'HTML'}). Expected JSON: ${h.why}`));if(a.hj.items.length>8)L.push(`- …and ${a.hj.items.length-8} more`)}
   if(a.mt.items.length){L.push('','**Scripts and stylesheets with the wrong MIME type**');a.mt.items.slice(0,8).forEach(v=>L.push(`- \`${v.x.status} ${v.o.method} ${U(v.o)}\`${v.o!==v.x?' → `'+U(v.x)+'`':''} (${mtWhat(v)}) at ${v.o.e.startedDateTime}: served ${v.mime?'as '+v.mime:'with no Content-Type'}${v.nos?' with nosniff':''}, needs ${v.need}. ${MTK[v.cause][0]}${v.title?' titled "'+v.title+'"':''}`));if(a.mt.items.length>8)L.push(`- …and ${a.mt.items.length-8} more`)}
+  if(a.bh.items.length){L.push('','**Blocked by response headers (net::ERR_BLOCKED_BY_RESPONSE)**');a.bh.items.slice(0,8).forEach(v=>L.push(`- \`${v.x.status||'ERR'} ${v.x.method} ${U(v.x)}\` (${v.k}) at ${v.x.e.startedDateTime}${v.page?' on '+v.page:''}: ${v.kind==='unk'?'headers not in the HAR':bhHdr(v)}${v.kind==='coep'?' (page sends COEP '+v.coep+')':''}. Fix: ${bhFix(v)}`));if(a.bh.items.length>8)L.push(`- …and ${a.bh.items.length-8} more`)}
   if(a.rc.length){const RU=u=>red?shortU(u):u;L.push('','**Redirect chains**');a.rc.slice(0,5).forEach(c=>{const hs=c.urls.slice(0,12).map(u=>'`'+RU(u)+'`');L.push(`- ${c.loop?'Loop, repeats after '+c.loopAt+' hop'+(c.loopAt>1?'s':''):c.n+' redirects'}: ${hs.join(' → ')}${c.urls.length>12?' → …':''}`)})}
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
@@ -2025,7 +2121,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0&&isCxl(x))r.push('Cancelled by the page (net::ERR_ABORTED): '+cxlWhy(cxlInfo().byI.get(x.i),true));
@@ -2039,6 +2135,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap){
   const pv=pmap?.get(x.i);if(pv)pv.forEach(v=>r.push(cspShort(v)));
   const hq=qmap?.get(x.i);if(hq&&hq.x===x)r.push(hjShort(hq)+(hq.o!==x?' (asked for '+hq.o.method+' '+shortU(hq.o.url)+')':''));
   const tq=tmap?.get(x.i);if(tq&&tq.x===x)r.push(mtShort(tq)+(tq.o!==x?' (asked for '+tq.o.method+' '+shortU(tq.o.url)+')':''));
+  const bq=bmap?.get(x.i);if(bq)r.push(bhShort(bq));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -2047,11 +2144,11 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI;
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI,bmap=a.bh.byI;
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -2357,7 +2454,7 @@ function makeSample(){
   // The dashboard's Content-Security-Policy. The team added the Statusloop status widget this week: its script went into
   // script-src, but nobody added its API to connect-src, so the browser refuses the widget's first call. A stricter
   // Report-Only policy is being trialled that drops the legacy badge script, which would break it once enforced.
-  const CSP="default-src 'self'; script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io http://cdn.legacy-widgets.net; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; connect-src 'self' https://*.acmecloud.io wss://realtime.acmecloud.io wss://chat.helpbubble.io https://embed.chartwell-bi.com https://events.thirdparty-analytics.com; frame-ancestors 'none'; report-uri https://csp.acmecloud.io/report";
+  const CSP="default-src 'self'; script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io http://cdn.legacy-widgets.net; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; connect-src 'self' https://*.acmecloud.io wss://realtime.acmecloud.io wss://chat.helpbubble.io https://embed.chartwell-bi.com https://events.thirdparty-analytics.com; frame-src 'self' https://portal.payflowhq.com; frame-ancestors 'none'; report-uri https://csp.acmecloud.io/report";
   const CSP_RO="script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io; report-uri https://csp.acmecloud.io/report";
   // The app's index.html, as the app host's catch-all route serves it for any path it doesn't know.
   const LOGIN='<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign in &middot; Acme Cloud</title><link rel="stylesheet" href="/static/css/login.3e1f.css"></head><body><main class="login"><h1>Sign in to Acme Cloud</h1><form method="post" action="/login?next=%2Fapi%2Fsession%2Fkeepalive"><label>Work email <input type="email" name="email" autocomplete="username"></label><label>Password <input type="password" name="password" autocomplete="current-password"></label><button type="submit">Sign in</button></form><p><a href="/sso/start">Sign in with SSO</a></p></main></body></html>';
@@ -2376,6 +2473,13 @@ function makeSample(){
     ini(mk('GET','https://app.acmecloud.io/static/img/logo.svg',200,'image/svg+xml',3120,{wait:24,recv:2},{rt:'image',gap:10,enc:'gzip',wire:1190,resH:{'cache-control':'public, max-age=86400',etag:'"logo-c30"'}}),parser(PG,31)),
     ini(via(mk('GET','https://app.acmecloud.io/static/img/avatar-default.png',200,'image/png',2210,{wait:0,recv:0},{rt:'image',gap:0,ip:'',resH:{'cache-control':'public, max-age=86400'}}),{},'memory'),parser(PG,38)),
     ini(mk('GET','https://app.acmecloud.io/static/img/icons.svg',304,'image/svg+xml',0,{wait:41,recv:0},{rt:'image',gap:0,st:'Not Modified',resH:{'cache-control':'no-cache',etag:'"icons-71e"'}}),parser(PG,33)),
+    // The billing card embeds the payment vendor's customer portal. Payflow's embed allowlist has the staging app on it but
+    // not production, so its frame-ancestors leaves app.acmecloud.io out (the old X-Frame-Options it still sends is ignored
+    // when frame-ancestors is present). The team avatars come from the user-content host, which started sending
+    // Cross-Origin-Resource-Policy: same-site last week; acmecloud-usercontent.com isn't the same site as acmecloud.io.
+    // Chrome refuses both after the response arrives and records status 0 with net::ERR_BLOCKED_BY_RESPONSE.
+    ini(mk('GET','https://portal.payflowhq.com/embed/billing?customer=cus_northwind&theme=dark',0,'text/html',0,{wait:96,recv:-1},{rt:'document',gap:0,dns:22,conn:27,ssl:35,ip:'',err:'net::ERR_BLOCKED_BY_RESPONSE',auth:'',reqH:{'sec-fetch-dest':'iframe','sec-fetch-mode':'navigate','sec-fetch-site':'cross-site'},resH:{'content-security-policy':"frame-ancestors 'self' https://*.payflowhq.com https://staging.acmecloud.io",'x-frame-options':'SAMEORIGIN','cache-control':'no-store'}}),parser(PG,96)),
+    ini(mk('GET','https://media.acmecloud-usercontent.com/avatars/usr_4190/96.webp',0,'image/webp',0,{wait:31,recv:-1},{rt:'image',gap:0,dns:19,conn:23,ssl:30,ip:'',err:'net::ERR_BLOCKED_BY_RESPONSE',auth:'',reqH:{'sec-fetch-dest':'image','sec-fetch-mode':'no-cors','sec-fetch-site':'cross-site'},resH:{'cross-origin-resource-policy':'same-site','cache-control':'public, max-age=86400'}}),parser(PG,58)),
     // The customer is on a corporate VPN that resolves DNS through the office, inspects HTTPS and closes idle connections, so the
     // first API call pays a slow lookup and handshake, and every notification poll below opens a brand new connection.
     ini(mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:142,recv:3},{dns:262,conn:156,ssl:341,rt:'fetch',gap:180,resH:{'x-request-id':'req_7Hc2KpX91'},sc:['acme_region=us-west-2; Domain=acmecloud.com; Path=/; Secure; SameSite=Lax'],body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),api('loadCurrentUser',96,'AppHeader',1204)),
@@ -2481,7 +2585,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];cxlMemo=null;mtMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];cxlMemo=null;mtMemo=null;bhMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
