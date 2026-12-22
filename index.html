@@ -162,6 +162,10 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .hz>b{overflow-wrap:anywhere}.hz>b .pill{vertical-align:1px;margin-left:4px}.hz .hop .at{flex:none;color:var(--dim);font:12px var(--mono)}
 .hz .ckz li .pill{min-width:62px;text-align:center}.hz .ckz .mono{font-weight:600;overflow-wrap:anywhere}.hz .ckz small{color:var(--dim)}
 @media (max-width:600px){.hz .hop .u small{display:none}.hz .ckz li .pill{min-width:54px}}
+.pz>b{overflow-wrap:anywhere}.pz>b .pill{vertical-align:1px;margin-left:4px}.pz .hop .at{flex:none;color:var(--dim);font:12px var(--mono)}
+.pzm{position:relative;height:8px;border-radius:4px;background:var(--line);margin:4px 0 3px}.pzm .b{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--info)}.pzm i{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text)}
+.pzl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:11.5px var(--mono);color:var(--dim);margin-bottom:8px}
+@media (max-width:600px){.pz .hop .u small{display:none}.pzl .mid{display:none}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
 .env .kv{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:7px 14px}
@@ -286,7 +290,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null,netMemo=null,hzMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null,netMemo=null,hzMemo=null,pzMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -318,7 +322,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -334,9 +338,9 @@ function analyze(){
   const mx=mxInfo(),mx0=s0.filter(x=>mx.active.some(m=>m.x===x)||mx.down.some(m=>m.hard&&m.y===x)).length;
   const cs=cspInfo(),cs0=s0.filter(x=>cs.blockedX.includes(x)).length;
   const bh=bhInfo(),bh0=s0.filter(x=>bh.byI.get(x.i)?.x===x).length;
-  const ne=netInfo(),ne0=ne.items.length,neC=[...new Set(ne.items.map(v=>v.raw.replace(/^net::/,'')))];
+  const pz=pzInfo(),pz0=pz.cut.length,ne=netInfo(),ne0=ne.items.length,neC=[...new Set(ne.items.map(v=>v.raw.replace(/^net::/,'')))];
   if(s5.length)F.push(['bad',`${s5.length} server error${s5.length>1?'s':''} (5xx)`,`The server failed to handle these requests (${by(s5)}). That points to the backend, not the customer's browser. Escalate to engineering with the timestamps and request IDs.`]);
-  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()+(mx0?` ${mx0===s0.length?(s0.length>1?'All of them were':'It was'):mx0+' of them '+(mx0>1?'were':'was')} plain http:// on an https page, so the browser blocked ${mx0>1?'them':'it'} as mixed content. See Mixed content.`:'')+(cs0?` ${cs0===s0.length?(s0.length>1?'All of them were':'It was'):cs0+' of them '+(cs0>1?'were':'was')} refused by the page's Content-Security-Policy, so ${cs0>1?'those never':'that one never'} left the browser. See Content-Security-Policy.`:'')+(bh0?` ${bh0===s0.length?(s0.length>1?'All of them were':'It was'):bh0+' of them '+(bh0>1?'were':'was')} refused because of the response's own headers (net::ERR_BLOCKED_BY_RESPONSE), so the server did answer and it isn't CORS or the network. See Blocked by response headers.`:'')+(ne0?` ${ne0===s0.length?(s0.length>1?'All of them carry':'It carries'):ne0+' of them '+(ne0>1?'carry':'carries')} the browser's own error code (${neC.slice(0,3).join(', ')}${neC.length>3?' and others':''}), which says why. See Network errors.`:'')]);
+  if(s0.length)F.push(['bad',`${s0.length} request${s0.length>1?'s':''} never got a response (status 0)`,`Usually CORS blocking, an ad blocker or extension, a firewall or proxy, or the request was cancelled by navigation. Check the console for CORS errors and retry in an incognito window.`+(blockedN?` ${blockedN===s0.length?(s0.length>1?'All of them':'It'):blockedN+' of them'} followed a failed CORS preflight, so CORS is confirmed for ${blockedN>1?'those':'that one'}.`:'')+(()=>{const b=s0.filter(x=>blockedBy(x)),n=b.length,ks=[...new Set(b.map(blockedBy))];return n?` ${n===s0.length?(n>1?'All of them were':'It was'):n+' of them '+(n>1?'were':'was')} blocked by ${ks.map(k=>BLK[k]).join(' or ')} (net::ERR_BLOCKED_BY_${ks.join(' / ')}), so ${n>1?'those never':'that one never'} reached a server. See Environment.`:''})()+(mx0?` ${mx0===s0.length?(s0.length>1?'All of them were':'It was'):mx0+' of them '+(mx0>1?'were':'was')} plain http:// on an https page, so the browser blocked ${mx0>1?'them':'it'} as mixed content. See Mixed content.`:'')+(cs0?` ${cs0===s0.length?(s0.length>1?'All of them were':'It was'):cs0+' of them '+(cs0>1?'were':'was')} refused by the page's Content-Security-Policy, so ${cs0>1?'those never':'that one never'} left the browser. See Content-Security-Policy.`:'')+(bh0?` ${bh0===s0.length?(s0.length>1?'All of them were':'It was'):bh0+' of them '+(bh0>1?'were':'was')} refused because of the response's own headers (net::ERR_BLOCKED_BY_RESPONSE), so the server did answer and it isn't CORS or the network. See Blocked by response headers.`:'')+(ne0?` ${ne0===s0.length?(s0.length>1?'All of them carry':'It carries'):ne0+' of them '+(ne0>1?'carry':'carries')} the browser's own error code (${neC.slice(0,3).join(', ')}${neC.length>3?' and others':''}), which says why. See Network errors.`:'')+(pz0?` ${pz0===s0.length?(s0.length>1?'All of them were':'It was'):pz0+' of them '+(pz0>1?'were':'was')} a large upload cut off while it was still being sent, which is usually an upload size limit. See Upload size limits.`:'')]);
   if(cf.length){const c=cf[0],b=c.blocked!==null?entries[c.blocked]:null;F.push(['bad',`${cf.length} CORS preflight failure${cf.length>1?'s':''}`,`The preflight for ${c.reqM||'the request'} ${shortU(c.x.url)} from ${c.origin||'an unknown origin'} failed: ${c.probs.map(p=>p.short).join('; ')}. ${b&&b.status===0?`The browser then blocked the ${b.method} (status 0).`:b?`The ${b.method} that followed got ${b.status}.`:`The ${c.reqM||'real request'} was never sent.`} The API needs to ${c.need}.${cf.length>1?` ${cf.length-1} more below.`:''} The exact headers to return are listed under CORS preflights.`])}
   if(cs.enfX.length){const n=cs.enfX.length,v=cs.enforce[0],k=mxRole(v.x).k,nb=cs.blockedX.length,gs=cs.groups.filter(g=>g.mode==='enforce');
     F.push([nb?'bad':'warn',`${n} request${n>1?'s':''} blocked by the page's Content-Security-Policy`,`First: the ${k} to ${shortU(v.x.url)} from ${shortU(v.doc.x.url)} isn't allowed by ${v.used}${cspFall(v)}. ${v.st==='blocked'?'The browser refused it before it left (status 0), so the server never saw it and the integration that needed it just doesn\'t load.':'This HAR has a response for it, so the browser that recorded it let it through, but with this policy browsers block it. Check whether the policy changed since the capture.'} Add ${v.add} to ${v.fixN}.${gs.length>1?` ${gs.length-1} more directive${gs.length>2?'s':''} block${gs.length>2?'':'s'} something too.`:''} That's the quick answer to "the new integration doesn't load" after a CSP change: the fix is the CSP header the server sends with the page, not the integration or the customer's browser. The exact directive to send is under Content-Security-Policy.`])}
@@ -353,6 +357,7 @@ function analyze(){
   const loops=rc.filter(c=>c.loop),longC=rc.filter(c=>!c.loop);
   if(loops.length){const c=loops[0];F.push(['bad',`${loops.length} redirect loop${loops.length>1?'s':''}`,`${shortU(c.loop)} redirected back to itself after ${c.loopAt} hop${c.loopAt>1?'s':''}, so the page never loads. Usually the login session isn't sticking (a cookie rejected for its domain or SameSite, or blocked third-party cookies) or two rules bounce between each other (http ↔ https, www ↔ bare domain, trailing slash). The chain is shown below.`])}
   const hz=hzInfo(),hzF=hz.groups.length?hzFinding(hz):null;if(hzF&&hzF[0]==='bad')F.push(hzF);
+  const pzF=pz.items.length?pzFinding(pz):null;if(pzF&&pzF[0]==='bad')F.push(pzF);
   const ck=cookieIssues(),cd=ck.dropped;
   if(cd.length){const c=cd[0],inLoop=cd.filter(y=>y.after?.kind==='loop').length,a4=cd.find(y=>y.after?.kind==='401');
     F.push(['bad',`${cd.length} cookie${cd.length>1?'s':''} the browser will drop`,`First: ${ckName(c)} from ${c.x.method} ${shortU(c.x.url)}: ${c.probs.map(p=>p.short).join('; ')}. A dropped cookie is never stored, so the next request goes out without it.${c.after?.kind==='loop'?` It was set inside the redirect loop, which is why the login never sticks and the customer gets bounced straight back.${inLoop>1?` ${inLoop-1} more ${inLoop>2?'were':'was'} too.`:''}`:inLoop?` ${inLoop} of them ${inLoop>1?'were':'was'} set inside the redirect loop, which is why the login never sticks.`:''}${c.after?.kind==='401'?` The next call to ${shortU(entries[c.after.k].url)} got a 401 because it went out without it.`:a4?` A 401 on ${shortU(entries[a4.after.k].url)} followed ${ckName(a4)}.`:''} The fix is on the server that sends the Set-Cookie header, not in the customer's browser. Each one is listed under Cookies with the exact reason.`])}
@@ -416,10 +421,11 @@ function analyze(){
     F.push(['warn',`${n} request${n>1?'s':''} the Report-Only CSP would block`,`The page sends a Content-Security-Policy-Report-Only policy, and the ${mxRole(v.x).k} ${shortU(v.x.url)} isn't allowed by its ${v.used}${cspFall(v)}. It loads today and only sends a violation report, but it breaks the day that policy is switched to enforced. Add ${v.add} to ${v.fixN} first, or drop the ${mxRole(v.x).k} if it's no longer needed.${n>1?` ${n-1} more under Content-Security-Policy.`:''}`])}
   if(dpF&&dpF[0]!=='bad')F.push(dpF);
   if(hzF&&hzF[0]!=='bad')F.push(hzF);
+  if(pzF&&pzF[0]!=='bad')F.push(pzF);
   if(cx.items.length)F.push(cxlFinding(cx));
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh,ne,hz};A.tr=traceRows(A);return A;
+  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh,ne,hz,pz};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -572,7 +578,7 @@ function hjInfo(){
   entries.forEach(x=>{const s=x.status;if(!s||s<200||(s>=300&&s<400)||s===204||x.method==='HEAD'||x.method==='OPTIONS'||isExt(x.url))return;
     const o0=from.get(x.i),o=o0!==undefined?entries[o0]:x,rt=String(o.e._resourceType||x.e._resourceType||'').toLowerCase();
     if(rt&&rt!=='xhr'&&rt!=='fetch')return;
-    if(!hjIsHTML(x))return;
+    if(!hjIsHTML(x)||pzInfo().byI.get(x.i)?.kind==='rej')return;
     const ex=hjExpect(o)||(o!==x?hjExpect(x):null);if(!ex||(!rt&&!ex.strong))return;
     const body=bodyOf(x).slice(0,200000),title=titleOf(body),h1=(()=>{const m=body.match(/<h1[^>]*>([\s\S]{0,1000}?)<\/h1>/i);return m?clip(hjDecode(m[1]),120):''})();
     const text=hjDecode(body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi,' ')).slice(0,6000),hay=(title+' '+h1+' '+text).toLowerCase();
@@ -1610,7 +1616,8 @@ function cxlFinding(v){
 // are mapped to Chrome's where they mean the same thing. Status-0 requests are grouped by code and host, each with what it
 // means, whose side it's on (the customer's network, a certificate, the server or load balancer, either end, or the browser)
 // and what to check next. Requests another check already explains (cancelled, blocked by an extension or IT policy, a failed
-// CORS preflight, CSP, mixed content, the response's own headers, WebSockets and event streams) are left to that check.
+// CORS preflight, CSP, mixed content, the response's own headers, an upload cut off for its size, WebSockets and event
+// streams) are left to that check.
 const NSIDE={srv:{fin:"on the server side",pill:'bad',sev:'bad',lbl:'server',who:'the server, CDN or load balancer for {h}'},cert:{fin:"on the host's side",pill:'bad',sev:'bad',lbl:'certificate',who:'the certificate {h} serves'},
   path:{fin:"could be either side",pill:'warn',sev:'',lbl:'either end',who:"either end: the customer's network or the server for {h}"},net:{fin:"on the customer's network",pill:'warn',sev:'',lbl:'customer network',who:"the customer's network (DNS, VPN, proxy or firewall)"},
   brw:{fin:"in the browser",pill:'info',sev:'info',lbl:'browser',who:"the browser on the customer's device"}};
@@ -1681,7 +1688,7 @@ function netWho(v,h){return netFill(NSIDE[v.d.side].who,h)}
 function netInfo(){
   if(netMemo)return netMemo;
   const cx=cxlInfo(),lv=liveInfo(),mx=mxInfo(),cs=cspInfo(),bh=bhInfo(),pre=new Set(corsPreflights().filter(c=>c.probs.length&&c.blocked!==null).map(c=>c.blocked));
-  const own=x=>cx.byI.has(x.i)||lv.byI.has(x.i)||pre.has(x.i)||!!blockedBy(x)||cs.blockedX.includes(x)||bh.byI.get(x.i)?.x===x||mx.active.some(m=>m.x===x)||mx.down.some(m=>m.hard&&m.y===x);
+  const pz=pzInfo(),own=x=>pz.byI.has(x.i)||cx.byI.has(x.i)||lv.byI.has(x.i)||pre.has(x.i)||!!blockedBy(x)||cs.blockedX.includes(x)||bh.byI.get(x.i)?.x===x||mx.active.some(m=>m.x===x)||mx.down.some(m=>m.hard&&m.y===x);
   const items=[],none=[];
   entries.filter(x=>x.status===0&&!own(x)).sort((p,q)=>p.start-q.start||p.i-q.i).forEach(x=>{const c=netErr(x);if(!c){none.push(x);return}if(!NET_OWN.has(c.k))items.push({x,...c,d:netDef(c.k)})});
   const gm=new Map();items.forEach(v=>{const key=v.k+'|'+v.x.host;if(!gm.has(key))gm.set(key,{k:v.k,raw:v.raw,d:v.d,host:v.x.host,items:[]});gm.get(key).items.push(v)});
@@ -1785,6 +1792,121 @@ function hzHTML(g){
   <ul class="probs"><li><span class="pill ${g.sev?'bad':'warn'}">${g.rej.length?'rejected':g.lvl==='over'?'over':'near'}</span><span>${esc(hzLimit(v))}</span></li></ul>
   ${g.top.length?`<span class="lbl">Biggest cookies (values hidden)</span><ul class="probs ckz">${cks}</ul>`:''}
   <ol class="hops">${hops}${g.vs.length>MAX?`<li class="hop more"><span class="arr"></span><span class="u">${g.vs.length-MAX} more, all in the CSV</span></li>`:''}</ol></div>`;
+}
+
+// Upload size limits: every layer between the browser and the app caps how big a request body can be, and the first one
+// that's too small answers 413 Payload Too Large ("Request Entity Too Large" in older servers). Which layer sent it is
+// usually in the response: nginx's or Cloudflare's stock page, an AWS API Gateway or Lambda error, or the app framework's
+// own message (Express body-parser, Spring, Django, ASP.NET Core). Each one shows the body size next to the limit that
+// likely rejected it: the one the response states, else that layer's default. The largest body the same host accepted in
+// this capture brackets where the limit really is. A large upload that ended in status 0 with a reset is often the same
+// limit: nginx and most proxies answer early and close the connection while the browser is still sending, so the browser
+// never gets to read the 413. File names are shown, file contents never are.
+const PZ_BIG=1048576,PZ_MB=1048576;
+const PZ_CUT=new Set(['CONNECTION_RESET','CONNECTION_CLOSED','CONNECTION_ABORTED','EMPTY_RESPONSE','HTTP2_PROTOCOL_ERROR','SPDY_PROTOCOL_ERROR']);
+const PZ_APP=/PayloadTooLargeError|entity\.too\.large|MaxUploadSize|SizeLimitExceeded|Maximum upload size exceeded|RequestDataTooBig|DATA_UPLOAD_MAX_MEMORY_SIZE|RequestEntityTooLargeException|Request body too large/i;
+const PZ_PRESIGN='Have the client upload the file straight to storage (S3 with a presigned URL) and send the API only the object key.';
+const PZ_L=[
+  {k:'lambda',n:'AWS Lambda',sh:'Lambda',t:(b)=>/RequestEntityTooLargeException|Request must be smaller than \d+ bytes/i.test(b),def:6291456,dt:'6 MB',w:'for a synchronous invoke',fix:'It\'s a hard Lambda quota, so it can\'t be raised. '+PZ_PRESIGN},
+  {k:'apigw',n:'AWS API Gateway',sh:'API Gateway',t:(b,h)=>!!(hdr(h,'x-amz-apigw-id')||hdr(h,'x-amzn-errortype'))||/"message"\s*:\s*"Request Too Long"/i.test(b),def:10485760,dt:'10 MB',w:'for any request',fix:'It\'s a hard API Gateway quota, so it can\'t be raised. '+PZ_PRESIGN},
+  {k:'express',n:'Express (body-parser)',sh:'Express',t:(b)=>/PayloadTooLargeError|entity\.too\.large|"[^"]*"\s*:\s*"request entity too large"/i.test(b),def:102400,dt:'100 KB',w:'for bodies parsed by express.json() and express.urlencoded()',fix:'Raise the limit on that parser for this route, e.g. express.json({ limit: \'10mb\' }). For file uploads through multer, limits.fileSize is the setting.'},
+  {k:'spring',n:'Spring Boot',sh:'Spring',t:(b)=>/MaxUploadSize|SizeLimitExceeded|Maximum upload size exceeded/i.test(b),def:1048576,dt:'1 MB a file (10 MB a request)',w:'for multipart uploads',fix:'Raise spring.servlet.multipart.max-file-size and max-request-size. Behind Tomcat, server.tomcat.max-swallow-size decides whether bigger bodies get a clean error or a reset connection.'},
+  {k:'django',n:'Django',sh:'Django',t:(b)=>/RequestDataTooBig|DATA_UPLOAD_MAX_MEMORY_SIZE/i.test(b),def:2621440,dt:'2.5 MB',w:'for the request body, not counting uploaded files',fix:'Raise DATA_UPLOAD_MAX_MEMORY_SIZE, or send the data as a file upload, which doesn\'t count against it.'},
+  {k:'cf',n:'Cloudflare',sh:'Cloudflare',t:(b,h,sv)=>/cloudflare/i.test(b)||(/cloudflare/i.test(sv)&&!b.trim()),def:104857600,dt:'100 MB',w:'for a request through its proxy on the Free and Pro plans (200 MB on Business, 500 MB on Enterprise)',fix:'It\'s a plan limit, not a setting. Upload big files in chunks under the limit, straight to storage with a presigned URL, or to a hostname that isn\'t proxied.'},
+  {k:'nginx',n:'nginx',sh:'nginx',t:(b,h,sv)=>/nginx|openresty/i.test(sv+' '+b.slice(0,4000)),def:1048576,dt:'1 MB',w:'(client_max_body_size)',fix:'Raise client_max_body_size in the server or location block for this path and reload nginx. On Kubernetes ingress-nginx it\'s the nginx.ingress.kubernetes.io/proxy-body-size annotation.'},
+  {k:'kestrel',n:'ASP.NET Core (Kestrel)',sh:'Kestrel',t:(b,h,sv)=>/kestrel/i.test(sv)||/Request body too large/i.test(b),def:30000000,dt:'28.6 MB (30,000,000 bytes)',w:'(MaxRequestBodySize)',fix:'Raise KestrelServerOptions.Limits.MaxRequestBodySize, or put [RequestSizeLimit] on the upload action.'},
+  {k:'gfe',n:'Google Cloud Run / App Engine',sh:'Google',t:(b,h,sv)=>/google frontend/i.test(sv),def:33554432,dt:'32 MB',w:'for an HTTP/1 request',fix:'It\'s a platform limit. Upload big files to Cloud Storage with a signed URL instead (Cloud Run lifts the cap only for services that use HTTP/2 end to end).'},
+  {k:'apache',n:'Apache',sh:'Apache',t:(b,h,sv)=>/apache/i.test(sv)||/does not allow request data|exceeds the capacity limit/i.test(b),def:null,dt:'',w:'(LimitRequestBody)',fix:'Raise LimitRequestBody for this path. It defaults to 1 GB since Apache 2.4.54, so someone has set it lower.'}];
+const PZ_UNIT={b:1,byte:1,bytes:1,k:1024,kb:1024,kib:1024,m:PZ_MB,mb:PZ_MB,mib:PZ_MB,g:1073741824,gb:1073741824,gib:1073741824};
+// A limit the response states: a JSON field (body-parser's "limit"), or a number with a unit next to "limit", "maximum",
+// "exceeds", "smaller than" and the like. Bare numbers under 1 KB are ignored, and so is the body's own size.
+function pzStated(b,size){
+  const t=hjDecode(String(b||'').slice(0,20000));let m=t.match(/"(?:limit|limit_?bytes|max_?(?:body_?|upload_?|file_?|request_?)?size|maxFileSize|max_?bytes)"\s*:\s*(\d{4,13})\b/i);
+  if(m&&+m[1]!==size)return +m[1];
+  const re=/(?:limit(?:ed)?|max(?:imum)?|exceed(?:s|ed|ing)?|larger than|bigger than|greater than|smaller than|less than|up to|at most|no more than)\D{0,40}?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(bytes?|[kmg]i?b\b|[kmg]\b)?/gi;
+  while((m=re.exec(t))){const n=parseFloat(m[1].replace(/,/g,'')),u=(m[2]||'').toLowerCase(),v=Math.round(u?n*(PZ_UNIT[u]||1):n);if(isFinite(v)&&v>=1024&&v!==size)return v}
+  return null}
+function pzBody(x){
+  const rq=x.e.request||{},pd=rq.postData&&typeof rq.postData==='object'?rq.postData:null,cl=parseInt(hdr(rq.headers,'content-length'),10),bs=Math.trunc(+rq.bodySize),tx=pd&&typeof pd.text==='string'?bytesOf(pd.text):0;
+  const size=cl>0?cl:bs>0?bs:tx;
+  const fs=[...(Array.isArray(pd?.params)?pd.params.map(p=>p&&typeof p==='object'?String(p.fileName??''):''):[]),...[...String(pd?.text||'').slice(0,200000).matchAll(/filename="([^"\r\n]{1,200})"/gi)].map(m=>m[1])];
+  return {size,files:[...new Set(fs.map(f=>f.trim()).filter(Boolean))],mime:String(hdr(rq.headers,'content-type')||pd?.mimeType||'').split(';')[0].trim().toLowerCase()}}
+function pzInfo(){
+  if(pzMemo)return pzMemo;
+  const all=entries.map(x=>({x,...pzBody(x)})),acc=new Map(),rej=[],cut=[];
+  all.forEach(v=>{if(v.size>0&&v.x.status>=200&&v.x.status<400){const a=acc.get(v.x.host);if(!a||v.size>a.size)acc.set(v.x.host,v)}});
+  all.forEach(v=>{const x=v.x,s=x.status;if(!(s===413||((s===400||s===500)&&PZ_APP.test(clip(bodyOf(x),8000)))))return;
+    const rh=x.e.response?.headers,sv=hdr(rh,'server'),b=String(bodyOf(x)).slice(0,20000),L=PZ_L.find(l=>l.t(b,rh,sv))||null,st=pzStated(b,v.size);
+    const org=hdr(x.e.request?.headers,'origin').trim(),xo=(()=>{try{return new URL(x.url).origin}catch{return ''}})();
+    const a0=acc.get(x.host),a=a0&&a0.size>=65536?a0:null;let lim=st||L?.def||null,limSrc=st?'stated':L?.def?'default':'';
+    // The default can't be the limit if the host took a bigger body: it was raised, and lies between what passed and what didn't.
+    if(limSrc==='default'&&a&&a.size>lim&&a.size<v.size){lim=null;limSrc='range'}
+    rej.push({...v,kind:'rej',L,st,lim,limSrc,acc:a,cors:!!org&&org!=='null'&&!!xo&&org!==xo&&!hdr(rh,'access-control-allow-origin')})});
+  const rmin=new Map();rej.forEach(v=>{if(v.size>0&&(!rmin.has(v.x.host)||v.size<rmin.get(v.x.host).size))rmin.set(v.x.host,v)});
+  let pre=null;
+  all.forEach(v=>{const x=v.x;if(x.status!==0||!v.size)return;const c=netErr(x),r=rmin.get(x.host)||null;
+    if(c?!PZ_CUT.has(c.k):!r)return;
+    if(!(v.size>=PZ_BIG||(r&&v.size>=r.size)))return;
+    if(!c){pre=pre||new Set(corsPreflights().filter(p=>p.probs.length&&p.blocked!==null).map(p=>p.blocked));if(pre.has(x.i))return}
+    const a=acc.get(x.host);
+    cut.push({...v,kind:'cut',code:c?c.raw:'',rel:r,L:r?.L||null,lim:r?.lim||null,limSrc:r?.limSrc||'',acc:a&&a.size>=65536?a:null})});
+  const items=[...rej,...cut].sort((p,q)=>p.x.start-q.x.start||p.x.i-q.x.i);
+  rej.sort((p,q)=>p.x.start-q.x.start||p.x.i-q.x.i);cut.sort((p,q)=>p.x.start-q.x.start||p.x.i-q.x.i);
+  return pzMemo={items,rej,cut,xs:items.map(v=>v.x),byI:new Map(items.map(v=>[v.x.i,v]))};
+}
+function pzSt(v){const x=v.x,t=String(x.e.response?.statusText||'').trim();return x.status+' '+(t||(x.status===413?'Payload Too Large':''))}
+function pzOver(v){return v.size>v.lim?`${fmtB(v.size-v.lim)} over it (${(v.size/v.lim).toFixed(v.size/v.lim<10?1:0)}× the limit)`:'under it'}
+function pzFile(v){return v.files.length?` (${v.files.slice(0,2).join(', ')}${v.files.length>2?' and '+(v.files.length-2)+' more':''})`:''}
+// Where the limit is: what the response says, else the layer's default, narrowed by the largest body the host accepted.
+function pzLimit(v){
+  const L=v.L,a=v.acc,B=fmtB,sz=v.size;
+  if(!sz)return `The HAR doesn't record how big the body was (no Content-Length, bodySize or body), so compare the file's size with ${L&&L.def?L.n+'\'s '+L.dt+' default':'the host\'s limit'} by hand.`;
+  const acc=a?(a.size<sz?` This host accepted ${B(a.size)} on ${shortU(a.x.url)} in this capture, so the limit sits somewhere between ${B(a.size)} and ${B(sz)}.`:` Yet this host accepted ${B(a.size)} on ${shortU(a.x.url)} in this capture, so this path has a lower limit of its own.`):'';
+  if(v.limSrc==='stated')return `The response says the limit is ${B(v.lim)}, and the body was ${B(sz)}: ${pzOver(v)}.`+(a&&a.size>v.lim?` This host accepted ${B(a.size)} on ${shortU(a.x.url)}, so that limit only applies on this path.`:'');
+  if(L&&L.def){
+    if(a&&a.size>L.def&&a.size<sz)return `${L.n} allows ${L.dt} by default ${L.w}, but this host accepted ${B(a.size)} on ${shortU(a.x.url)} in this capture, so the limit was raised and now sits somewhere between ${B(a.size)} and ${B(sz)}.`;
+    if(sz<=L.def)return `${L.n} allows ${L.dt} by default ${L.w}, and this ${B(sz)} body is under that, so the limit has been set lower than the default.`+acc;
+    return `${L.n} allows ${L.dt} by default ${L.w}, and the body was ${B(sz)}: ${pzOver(v)}.`+acc;
+  }
+  if(L)return `${L.n}'s body limit ${L.w} is set below ${B(sz)}.`+acc;
+  return `The response doesn't say which layer sent it: there's no Server header or error page this recognises. The body was ${B(sz)}.`+acc;
+}
+function pzCors(v){return v.cors?`The ${v.x.status} came back without an Access-Control-Allow-Origin header, so the app's code never saw it: fetch fails with a CORS error ("Failed to fetch"), which is why the customer only sees a generic error. Have that layer add CORS headers to its error responses too.`:''}
+function pzCut(v){
+  const r=v.rel,sz=fmtB(v.size);
+  return `It ran for ${fmtMs(Math.max(0,v.x.time||0))} and ended with ${v.code||'no response and no error code'}. ${r?`This host rejected a ${fmtB(r.size)} upload with ${pzSt(r)}${r.L?' from '+r.L.n:''} in this capture, so this ${sz} one almost certainly hit the same limit: the server answered early and closed the connection while the browser was still sending, so the browser never read the 413.`:`That's what an upload over the host's size limit often looks like: nginx and most proxies answer early with a 413 and close the connection while the browser is still sending, so the browser reports a reset instead of the 413. At ${sz} it's over nginx's 1 MB default${v.size>10485760?' and API Gateway\'s 10 MB cap':''}.`}${v.acc?` The largest body this host accepted in this capture was ${fmtB(v.acc.size)}.`:''}`;
+}
+function pzFix(v){
+  if(v.L)return v.L.fix;
+  if(v.kind==='cut')return `Check every body size limit in front of ${v.x.host}: nginx's client_max_body_size, the CDN's upload cap, the load balancer, and the app's own. A retry with a small file confirms it: if that gets through, it's the size, not the network.`;
+  return `Find which layer in front of ${v.x.host} answered: compare the response's Server header and body with the CDN, the load balancer and the app, and raise that layer's body size limit. For big files, uploading straight to storage with a presigned URL avoids every layer's limit.`;
+}
+function pzShort(v){return v.kind==='rej'?`Upload rejected for size (${pzSt(v)}${v.L?' from '+v.L.sh:''}): ${v.size?fmtB(v.size)+' body':'body size not recorded'}${v.limSrc==='range'?', limit between '+fmtB(v.acc.size)+' (accepted) and '+fmtB(v.size):v.lim?', limit '+fmtB(v.lim)+(v.limSrc==='default'?' by default':' (stated)'):''}${v.cors?', no CORS headers on the error':''}`
+  :`Large upload cut off (${v.code||'status 0'}): ${fmtB(v.size)} body, likely over ${v.x.host}'s upload size limit`}
+function pzFinding(p){
+  const r=p.rej,c=p.cut;
+  if(r.length){const v=r[0],x=v.x;
+    return ['bad',`${r.length} upload${r.length>1?'s':''} rejected for being too large`,`First: ${x.method} ${shortU(x.url)} sent ${v.size?fmtB(v.size):'a body'}${pzFile(v)} and got ${pzSt(v)}${v.L?' from '+v.L.n:''}. ${pzLimit(v)}${v.cors?' '+pzCors(v):''}${r.length>1?` ${r.length-1} more rejected.`:''}${c.length?` ${c.length} large upload${c.length>1?'s':''} also ended in a dropped connection with no response, which is usually the same kind of limit.`:''} Each one, with the setting to change, is under Upload size limits.`]}
+  const v=c[0],x=v.x;
+  return ['warn',`${c.length} large upload${c.length>1?'s':''} cut off with no response`,`First: ${x.method} ${shortU(x.url)} was sending ${fmtB(v.size)}${pzFile(v)}. ${pzCut(v)} Details under Upload size limits.`];
+}
+function pzHTML(v){
+  const x=v.x,rej=v.kind==='rej',MAXW=100,pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok';
+  const tag=rej?`<span class="pill bad">${esc(String(x.status))}${v.L?' '+esc(v.L.sh):''}</span>`:`<span class="pill warn">${esc(v.code?v.code.replace(/^net::ERR_/,''):'no response')}</span>`;
+  let meter='';
+  if(v.limSrc==='range'&&v.kind==='rej'){const lp=(v.acc.size/v.size*MAXW).toFixed(2);
+    meter=`<div class="pzm" role="img" aria-label="${esc(`The limit is between ${fmtB(v.acc.size)}, which this host accepted, and ${fmtB(v.size)}, which it rejected`)}"><span class="b" style="width:100%;background:linear-gradient(90deg,var(--ok) ${lp}%,var(--warn) ${lp}%)"></span><i style="left:${lp}%" title="${esc('Accepted '+fmtB(v.acc.size))}"></i></div><div class="pzl"><span>accepted ${fmtB(v.acc.size)}</span><span class="mid">limit somewhere in between</span><span>rejected ${fmtB(v.size)}</span></div>`}
+  else if(v.lim&&v.size){const m=Math.max(v.lim,v.size),bw=v.size/m*MAXW,lp=v.lim/m*MAXW,ov=v.size>v.lim;
+    meter=`<div class="pzm" role="img" aria-label="${esc(`Body ${fmtB(v.size)} against a ${fmtB(v.lim)} limit`)}"><span class="b" style="width:${bw.toFixed(2)}%;${ov?`background:linear-gradient(90deg,var(--info) ${lp.toFixed(2)}%,var(--bad) ${lp.toFixed(2)}%)`:''}"></span><i style="left:${lp.toFixed(2)}%" title="${esc('Limit '+fmtB(v.lim))}"></i></div><div class="pzl"><span>body ${fmtB(v.size)}</span><span>limit ${fmtB(v.lim)}${v.limSrc==='default'?' (default)':v.limSrc==='stated'?' (stated)':''}</span></div>`}
+  const why=rej?`Sent ${v.size?fmtB(v.size):'a body of unknown size'}${pzFile(v)}${v.mime?' as '+v.mime:''} and got ${pzSt(v)}${v.L?' from '+v.L.n:''}.`:`Was sending ${fmtB(v.size)}${pzFile(v)}${v.mime?' as '+v.mime:''} when the connection dropped.`;
+  const probs=[[rej?'bad':'warn',rej?'limit':'cut off',rej?pzLimit(v):pzCut(v)]];
+  if(v.cors)probs.push(['warn','CORS',pzCors(v)]);
+  probs.push(['info','fix',pzFix(v)]);
+  const hop=(y,lbl)=>`<li class="hop" data-i="${y.x.i}" tabindex="0" title="${esc(y.x.url)}"><span class="arr">•</span><span class="pill ${pc(y.x.status)}">${y.x.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(y.x.method)}</b> <small>${esc(y.x.host)}</small> ${esc(y.x.path.split('?')[0])}</span><span class="at" title="${esc(lbl)}">${fmtB(y.size)}</span></li>`;
+  const hops=[hop(v,'Request body size'),...(v.acc&&v.acc.x!==x?[hop(v.acc,'The largest body this host accepted in this capture')]:[]),...(v.rel&&v.rel.x!==x?[hop(v.rel,'The upload this host rejected for size')]:[])].join('');
+  return `<div class="chain ${rej?'bad':''} pz"><b>${esc(x.method)} ${esc(shortU(x.url))} · ${v.size?fmtB(v.size):'size unknown'} ${tag}</b><span class="why">${esc(why)}</span>${meter}
+  <ul class="probs">${probs.map(([c,l,t])=>`<li><span class="pill ${c}">${esc(l)}</span><span>${esc(t)}</span></li>`).join('')}</ul>
+  <ol class="hops">${hops}</ol></div>`;
 }
 
 function initURLs(it){
@@ -2061,11 +2183,13 @@ function render(){
     return `<h3 class="sec">Wrong MIME type · ${[ns?pl(ns,'script'):'',nc?pl(nc,'stylesheet'):''].filter(Boolean).join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(mtHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every script and stylesheet that came back 2xx with a Content-Type the browser won't run or apply, checked the way Chrome does: with X-Content-Type-Options: nosniff a script needs a JavaScript type, a module script always does, and a stylesheet needs text/css. Each one is sorted by what came back and how it got there. Click a request to see what it really contained.${v.items.length>8?` Showing 8 of ${v.items.length}. All of them are in the CSV.`:''}</p>`})():''}
   ${a.bh.items.length?`<h3 class="sec">Blocked by response headers · ${a.bh.items.length}</h3><div class="chains">${a.bh.items.slice(0,8).map(bhHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Requests the server answered, but whose own headers told the browser this page may not use the response: X-Frame-Options and CSP frame-ancestors on iframes, Cross-Origin-Resource-Policy on images, scripts, stylesheets and media loaded without CORS, and the page's Cross-Origin-Embedder-Policy. Chrome records these as status 0 with net::ERR_BLOCKED_BY_RESPONSE, so they look like CORS or a network failure. Each one names the header, its value and whose server has to change it.${a.bh.items.length>8?` Showing 8 of ${a.bh.items.length}. All of them are in the CSV.`:''}</p>`:''}
   ${a.ne.groups.length?(()=>{const v=a.ne,n=v.items.length,k=v.groups.length,nn=v.none.length;
-    return `<h3 class="sec">Network errors · ${n} request${n>1?'s':''} · ${(c=>c+' code'+(c>1?'s':''))(new Set(v.groups.map(g=>g.k)).size)}</h3><div class="chains">${v.groups.slice(0,8).map(netHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Status 0 means no HTTP response came back, and Chrome writes the reason into the HAR (its _error field). Grouped by error code and host, with whose side each one is on and what to check next. Requests another check already explains (cancelled, a failed CORS preflight, CSP, mixed content, an extension, the response's own headers, WebSockets) are left to that check.${nn?` ${nn} other status-0 request${nn>1?'s have':' has'} no error code in the HAR (Firefox and Safari usually leave it out), so the console is the only place that says why.`:''}${k>8?` Showing 8 of ${k}. All of them are in the CSV.`:''}</p>`})():''}
+    return `<h3 class="sec">Network errors · ${n} request${n>1?'s':''} · ${(c=>c+' code'+(c>1?'s':''))(new Set(v.groups.map(g=>g.k)).size)}</h3><div class="chains">${v.groups.slice(0,8).map(netHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Status 0 means no HTTP response came back, and Chrome writes the reason into the HAR (its _error field). Grouped by error code and host, with whose side each one is on and what to check next. Requests another check already explains (cancelled, a failed CORS preflight, CSP, mixed content, an extension, the response's own headers, an upload cut off for its size, WebSockets) are left to that check.${nn?` ${nn} other status-0 request${nn>1?'s have':' has'} no error code in the HAR (Firefox and Safari usually leave it out), so the console is the only place that says why.`:''}${k>8?` Showing 8 of ${k}. All of them are in the CSV.`:''}</p>`})():''}
   ${a.rc.length?`<h3 class="sec">Redirect chains · ${a.rc.length}</h3><div class="chains">${a.rc.map(chainHTML).join('')}</div>`:''}
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
   ${a.hz.groups.length?(()=>{const v=a.hz,r=v.items.filter(y=>y.rej).length,o=v.items.filter(y=>y.lvl==='over').length,nr=v.items.filter(y=>y.lvl==='near').length;
     return `<h3 class="sec">Request header size · ${[r?r+' rejected':'',o?o+' over the limit':'',nr?nr+' near it':''].filter(Boolean).join(', ')}</h3><div class="chains">${v.groups.slice(0,8).map(hzHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every request's headers measured against the common server limits: 8 KB for one header in nginx and Apache (which answer 400 "Request Header Or Cookie Too Large" or 431), 8 KB for all headers in Tomcat and 16 KB in Node.js. Grouped by host, since a host gets the same cookies on every request. Cookies are listed by name and size only, with the host whose Set-Cookie created them. A cookie scoped to the parent domain goes to every subdomain, so one bloated cookie can break a host that never uses it.${v.groups.length>8?` Showing 8 of ${v.groups.length} hosts. All of them are in the CSV.`:''}</p>`})():''}
+  ${a.pz.items.length?(()=>{const v=a.pz,r=v.rej.length,c=v.cut.length;
+    return `<h3 class="sec">Upload size limits · ${[r?r+' rejected':'',c?c+' cut off':''].filter(Boolean).join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(pzHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every request rejected with 413 Payload Too Large (or an app's own "upload too large" error), with the body size next to the limit that likely rejected it: the one the response states, or the default of the layer that sent it (nginx, Cloudflare, AWS API Gateway or Lambda, Express, Spring, Django, ASP.NET Core, Cloud Run, Apache). The largest body the same host accepted in this capture narrows down where the limit really is. Large uploads that ended in a connection reset with no response are listed too: proxies usually answer early and close the connection while the browser is still sending, so the browser never reads the 413. File contents are never shown.${v.items.length>8?` Showing 8 of ${v.items.length}. All of them are in the CSV.`:''}</p>`})():''}
   ${a.mx.items.length?(()=>{const v=a.mx,parts=[v.active.length?v.active.length+' active':'',v.down.length?v.down.length+' https → http':'',v.passive.length?v.passive.length+' passive':''].filter(Boolean);
     return `<h3 class="sec">Mixed content · ${parts.join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(mxHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every http:// or ws:// request made from an https page, and every https response that redirected down to http. Active content (scripts, API calls, iframes, stylesheets, fonts, sockets) is blocked outright; images, audio and video only cost the padlock. localhost counts as secure, as it does in browsers. Click a request to see its headers and timing.${v.items.length>8?` Showing 8 of ${v.items.length}.`:''}</p>`})():''}
   ${a.cs.policies?(()=>{const v=a.cs,parts=[v.enfX.length?v.enfX.length+' blocked':'',v.repX.length?v.repX.length+' report-only':''].filter(Boolean);
@@ -2135,7 +2259,7 @@ function detail(x){
   const body=e.response?.content?.text,ini=initDetail(x);
   $('#detailPanel').style.display='';
   $('#detail').innerHTML=`<div class="grid" style="grid-template-columns:1fr 1fr">
-  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}${(c=>c?` <span class="pill">cancelled</span> ${esc(cxlWhy(c))}`:'')(view?.a?.cx?.byI.get(x.i))}</dd>${(v=>v?`<dt>Network error</dt><dd><span class="mono">${esc(v.raw)}</span> · ${esc(v.d.what)} · ${esc(netWho(v,x.host))}</dd>`:'')(netInfo().byI.get(x.i))}<dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}${(v=>v?`<dt>Header size</dt><dd>${fmtB(v.tot)} of request headers${v.ck.size?` · Cookie ${fmtB(v.ck.size)} (${v.ck.list.length} cookie${v.ck.list.length===1?'':'s'})`:''} <span class="pill ${v.lvl==='near'?'warn':'bad'}">${v.rej?'rejected':v.lvl==='over'?'over limit':'near limit'}</span></dd>`:'')(hzInfo().byI.get(x.i))}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
+  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}${(c=>c?` <span class="pill">cancelled</span> ${esc(cxlWhy(c))}`:'')(view?.a?.cx?.byI.get(x.i))}</dd>${(v=>v?`<dt>Network error</dt><dd><span class="mono">${esc(v.raw)}</span> · ${esc(v.d.what)} · ${esc(netWho(v,x.host))}</dd>`:'')(netInfo().byI.get(x.i))}<dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}${(v=>v?`<dt>Header size</dt><dd>${fmtB(v.tot)} of request headers${v.ck.size?` · Cookie ${fmtB(v.ck.size)} (${v.ck.list.length} cookie${v.ck.list.length===1?'':'s'})`:''} <span class="pill ${v.lvl==='near'?'warn':'bad'}">${v.rej?'rejected':v.lvl==='over'?'over limit':'near limit'}</span></dd>`:'')(hzInfo().byI.get(x.i))}${(v=>v?`<dt>Upload</dt><dd>${fmtB(v.size)} body${v.files.length?' · '+esc(v.files.slice(0,2).join(', ')):''}${v.limSrc==='range'?` · limit between ${fmtB(v.acc.size)} and ${fmtB(v.size)}`:v.lim?` · limit ${fmtB(v.lim)}${v.limSrc==='default'?' by default':''}`:''} <span class="pill ${v.kind==='rej'?'bad':'warn'}">${v.kind==='rej'?'too large':'cut off'}</span></dd>`:'')(pzInfo().byI.get(x.i))}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
   ${ini.stack}
@@ -2299,6 +2423,7 @@ function summary(){
   const ckL=[...a.ck.dropped,...a.ck.expired.filter(c=>c.after)];
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
   if(a.hz.groups.length){L.push('','**Oversized request headers**');a.hz.groups.slice(0,6).forEach(g=>{const v=g.lead;L.push(`- \`${g.host||'(no host)'}\`: \`${v.x.status||'ERR'} ${v.x.method} ${U(v.x)}\` at ${v.x.e.startedDateTime}: ${hzShort(v)}${g.vs.length>1?` (${g.vs.length} requests flagged on this host)`:''}${g.top.length?'. Biggest cookies: '+g.top.slice(0,3).map(c=>'`'+(c.name||'(no name)')+'` '+fmtB(c.size)+' ('+hzWho(c)+')').join(', '):''}`)});if(a.hz.groups.length>6)L.push(`- …and ${a.hz.groups.length-6} more hosts`)}
+  if(a.pz.items.length){L.push('','**Uploads rejected or cut off for size**');a.pz.items.slice(0,6).forEach(v=>L.push(`- \`${v.x.status||'ERR'} ${v.x.method} ${U(v.x)}\` at ${v.x.e.startedDateTime}: ${pzShort(v)}${v.files.length&&!red?' (`'+v.files[0]+'`)':''}`));if(a.pz.items.length>6)L.push(`- …and ${a.pz.items.length-6} more`)}
   if(a.mx.items.length){const SU=u=>red?shortU(u):u;L.push('','**Mixed content (http on an https page)**');a.mx.items.slice(0,8).forEach(m=>L.push(`- ${mxCap(mxShort(m))}: \`${m.x.status||'ERR'} ${m.x.method} ${U(m.x)}\`${m.kind==='down'?' → `'+SU(m.to)+'`':''}${m.page?' on `'+SU(m.page)+'`':''}`));if(a.mx.items.length>8)L.push(`- …and ${a.mx.items.length-8} more`)}
   if(a.cs.groups.length){L.push('','**Content-Security-Policy**');a.cs.groups.slice(0,8).forEach(g=>L.push(`- ${g.mode==='enforce'?'Blocked by':'Report-Only would block, by'} \`${g.used}\`${cspFall(g.vs[0])}: ${g.vs.slice(0,5).map(v=>'`'+(v.x.status||'ERR')+' '+v.x.method+' '+U(v.x)+'`').join(', ')}${g.vs.length>5?' and '+(g.vs.length-5)+' more':''}. Fix: \`${clip(g.fix,400)}\``));if(a.cs.groups.length>8)L.push(`- …and ${a.cs.groups.length-8} more`)}
   if(a.dp.groups.length){const SU=u=>red?shortU(u):u;L.push('','**Deprecated or sunset APIs**');a.dp.groups.slice(0,8).forEach(g=>L.push(`- \`${g.method} ${g.ep}\`${g.xs.length>1?' ×'+g.xs.length:''} (${[...new Set(g.xs.map(x=>x.status||'ERR'))].join('/')}): ${depShort(g)}${g.dep&&g.warn.length?'. Warning: "'+clip(g.warn[0],160)+'"':''}${g.succ?'. Use instead: `'+SU(g.succ)+'`':''}${g.doc?'. Notice: `'+SU(g.doc)+'`':''}`));if(a.dp.groups.length>8)L.push(`- …and ${a.dp.groups.length-8} more`)}
@@ -2318,7 +2443,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0&&isCxl(x))r.push('Cancelled by the page (net::ERR_ABORTED): '+cxlWhy(cxlInfo().byI.get(x.i),true));
@@ -2334,6 +2459,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,b
   const tq=tmap?.get(x.i);if(tq&&tq.x===x)r.push(mtShort(tq)+(tq.o!==x?' (asked for '+tq.o.method+' '+shortU(tq.o.url)+')':''));
   const bq=bmap?.get(x.i);if(bq)r.push(bhShort(bq));
   const zq=zmap?.get(x.i);if(zq)r.push(hzShort(zq));
+  const uq=umap?.get(x.i);if(uq)r.push(pzShort(uq));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -2342,11 +2468,11 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI,bmap=a.bh.byI,zmap=a.hz.byI;
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs,...a.hz.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI,bmap=a.bh.byI,zmap=a.hz.byI,umap=a.pz.byI;
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs,...a.hz.xs,...a.pz.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -2383,7 +2509,7 @@ function scrubText(s,T,full,keepEm){
   }
   s=s.replace(/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g,m=>(T('jwt','',m),RX));
   s=s.replace(/\b(Bearer|Basic)(\s+|%20|\+)([A-Za-z0-9\-._~+/]+=*)/gi,(m,k,sp,v)=>v===RX||(!/\d/.test(v)&&v.length<20)?m:(T('br',k,v),k+sp+RX));
-  if(full&&!keepEm)s=s.replace(/([A-Za-z0-9._%+-]+)(@|%40)([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,24}))\b/g,(m,l,at,d,tld)=>l===RX||/^(png|jpe?g|gif|svg|webp|avif|ico|js|mjs|css|map|woff2?|ttf|html?)$/i.test(tld)?m:(T('em',''),RX+at+d));
+  if(full&&!keepEm)s=s.replace(/([A-Za-z0-9._%+-]{1,64})(@|%40)([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,24}))\b/g,(m,l,at,d,tld)=>l===RX||/^(png|jpe?g|gif|svg|webp|avif|ico|js|mjs|css|map|woff2?|ttf|html?)$/i.test(tld)?m:(T('em',''),RX+at+d));
   return s;
 }
 function scrubBody(s,mime,T){
@@ -2661,6 +2787,11 @@ function makeSample(){
   const ckv=(n,seed)=>{let r=seed;return Array.from({length:n},()=>{r=(Math.imul(r,1103515245)+12345)>>>0;return 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[(r>>>16)%64]}).join('')};
   const HB=['7f3a','91c2','c044','e5d1'].map((id,k)=>'_hb_conv_'+id+'=eyJ'+ckv(1480,k+11)).join('; '),GA='_ga=GA1.1.1482093317.1789900211; _ga_7XK2LQ9P=GS1.1.1795023700.41.1.1795023731.0.0.0';
   const REC2='acme_recent=v1.'+ckv(2690,6),JAR1=GA+'; acme_recent=v1.'+ckv(1290,5)+'; '+HB,JAR2=GA+'; '+REC2+'; '+HB;
+  // The contacts import and support attachment uploads (multipart, file bytes left out), and nginx's stock 413 page.
+  const IMP_URL='https://api.acmecloud.io/v2/orgs/org_northwind/imports',impH={origin:'https://app.acmecloud.io',accept:'application/json','content-type':'multipart/form-data; boundary=----acmeimp'};
+  const IMP=f=>['------acmeimp','Content-Disposition: form-data; name="file"; filename="'+f+'"','Content-Type: text/csv','','','------acmeimp','Content-Disposition: form-data; name="dedupe_on"','','email','------acmeimp--',''].join('\r\n');
+  const ATT=['------acmeatt','Content-Disposition: form-data; name="file"; filename="checkout-bug-recording.mov"','Content-Type: video/quicktime','','','------acmeatt--',''].join('\r\n');
+  const NGX413='<html>\r\n<head><title>413 Request Entity Too Large</title></head>\r\n<body>\r\n<center><h1>413 Request Entity Too Large</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n';
   const NGX='<html>\r\n<head><title>400 Request Header Or Cookie Too Large</title></head>\r\n<body>\r\n<center><h1>400 Bad Request</h1></center>\r\n<center>Request Header Or Cookie Too Large</center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n';
   const CSP="default-src 'self'; script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io http://cdn.legacy-widgets.net; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; connect-src 'self' https://*.acmecloud.io wss://realtime.acmecloud.io wss://chat.helpbubble.io https://embed.chartwell-bi.com https://events.thirdparty-analytics.com; frame-src 'self' https://portal.payflowhq.com; frame-ancestors 'none'; report-uri https://csp.acmecloud.io/report";
   const CSP_RO="script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io; report-uri https://csp.acmecloud.io/report";
@@ -2796,12 +2927,20 @@ function makeSample(){
     ini(mk('GET','https://app.acmecloud.io/api/session/keepalive',302,'text/html',0,{wait:21,recv:1},{rt:'fetch',st:'Found',gap:960,loc:'/login?next=%2Fapi%2Fsession%2Fkeepalive',reqH:{accept:'application/json',cookie:'__Host-acme_prefs=theme%3Ddark; '+JAR2}}),keep),
     ini(mk('GET','https://app.acmecloud.io/login?next=%2Fapi%2Fsession%2Fkeepalive',200,'text/html',1046,{wait:34,recv:1},{rt:'fetch',st:'OK',gap:24,enc:'br',wire:470,reqH:{accept:'application/json',cookie:'__Host-acme_prefs=theme%3Ddark; '+JAR2},resH:{'cache-control':'no-store'},body:LOGIN}),keep),
     // The customer opens the SSO setup article from the help menu, and the help center's nginx refuses the oversized Cookie header.
-    ini(mk('GET','https://help.acmecloud.io/articles/sso-setup',400,'text/html',NGX.length,{wait:3,recv:1},{rt:'document',st:'Bad Request',gap:1800,dns:21,conn:25,ssl:33,ip:'18.165.83.41',reqH:{accept:'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8','sec-fetch-dest':'document','sec-fetch-mode':'navigate',cookie:JAR2},resH:{server:'nginx'},body:NGX}),{type:'other'}));
+    ini(mk('GET','https://help.acmecloud.io/articles/sso-setup',400,'text/html',NGX.length,{wait:3,recv:1},{rt:'document',st:'Bad Request',gap:1800,dns:21,conn:25,ssl:33,ip:'18.165.83.41',reqH:{accept:'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8','sec-fetch-dest':'document','sec-fetch-mode':'navigate',cookie:JAR2},resH:{server:'nginx'},body:NGX}),{type:'other'}),
+    // Back in the app, the customer imports contacts. A 3.1 MB CSV goes through. The full 12.6 MB export from their CRM hits
+    // the API ingress's nginx, whose client_max_body_size was raised to 10m at some point, and gets its stock 413 page. nginx
+    // adds no CORS headers to it, so the app's fetch only sees "Failed to fetch". Then they attach a 38 MB screen recording
+    // to a support ticket, and the app host's load balancer resets the connection part way through sending it. File bytes
+    // are left out of these sample bodies to keep the sample small; Content-Length carries the real size.
+    ini(mk('POST',IMP_URL,202,'application/json',48,{wait:212,recv:1},{rt:'fetch',gap:2400,reqH:{...impH,'content-length':'3251877'},resH:{'access-control-allow-origin':'https://app.acmecloud.io',vary:'Origin','x-request-id':'req_7Hc2V1kMa'},post:IMP('contacts-q3.csv'),postMime:impH['content-type'],body:'{"id":"imp_5521","status":"queued","rows":18342}'}),api('importContacts',2810,'ImportDialog',3240)),
+    ini(mk('POST',IMP_URL,413,'text/html',NGX413.length,{wait:4,recv:1},{rt:'fetch',gap:1900,reqH:{...impH,'content-length':'13212058'},resH:{server:'nginx'},post:IMP('contacts-full-export.csv'),postMime:impH['content-type'],body:NGX413}),api('importContacts',2810,'ImportDialog',3240)),
+    ini(mk('POST','https://app.acmecloud.io/api/support/tickets/48213/attachments',0,'',0,{wait:9420,recv:-1},{rt:'fetch',gap:2600,ip:'',err:'net::ERR_CONNECTION_RESET',reqH:{accept:'application/json','content-type':'multipart/form-data; boundary=----acmeatt','content-length':'39845962'},post:ATT,postMime:'multipart/form-data; boundary=----acmeatt'}),api('uploadAttachment',3020,'TicketComposer',3388)));
   return JSON.stringify({log:{version:'1.2',creator:{name:'WebInspector',version:'537.36'},pages:[{startedDateTime:new Date(base).toISOString(),id:'page_1',title:'https://app.acmecloud.io/dashboard',pageTimings:{onContentLoad:1240,onLoad:2310}}],entries:E}},null,2);
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
