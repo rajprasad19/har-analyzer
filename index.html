@@ -166,6 +166,9 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .pzm{position:relative;height:8px;border-radius:4px;background:var(--line);margin:4px 0 3px}.pzm .b{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--info)}.pzm i{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text)}
 .pzl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:11.5px var(--mono);color:var(--dim);margin-bottom:8px}
 @media (max-width:600px){.pz .hop .u small{display:none}.pzl .mid{display:none}}
+.rl>b{overflow-wrap:anywhere}.rl>b .pill{vertical-align:1px;margin-left:4px}.rl .hop .at{flex:none;color:var(--dim);font:12px var(--mono)}.rl pre.out{white-space:pre-wrap;word-break:break-word}
+.rls{display:block;width:100%;height:40px;margin:4px 0 2px}
+@media (max-width:600px){.rl .hop .u small{display:none}.rl .pzl .mid{display:none}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
 .env .kv{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:7px 14px}
@@ -290,7 +293,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null,netMemo=null,hzMemo=null,pzMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null,netMemo=null,hzMemo=null,pzMemo=null,rlMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -322,7 +325,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -372,7 +375,9 @@ function analyze(){
   const jA=auth.filter(x=>jw.byI.get(x.i)?.st==='expired').length;
   if(auth.length)F.push(['warn',`${auth.length} auth failure${auth.length>1?'s':''} (401/403)`,`The session or token was rejected on ${by(auth)}. Likely an expired session, a missing permission or an SSO misconfiguration. Ask the customer to sign out and back in, then check their role.`+(jA?` ${jA===auth.length?(jA>1?'All of them':'It'):jA+' of them'} carried an expired token (see Tokens), so for ${jA>1?'those':'that one'} it's the app's token refresh, not the session or role.`:'')]);
   const rp=repeatedGroups(),rw=rp.filter(g=>g.warn),rlg=rw.find(g=>g.rl);
-  if(rl.length)F.push(['warn',`${rl.length} rate-limited request${rl.length>1?'s':''} (429)`,`The client is sending too many requests. Look for retry loops or a script hammering the API.`+(hdr(rl[0].e.response.headers,'retry-after')?` Retry-After: ${hdr(rl[0].e.response.headers,'retry-after')}s.`:'')+(rlg?` Here it's ${rlg.method} ${repShort(rlg)}, called ${rlg.n} times in ${repSpan(rlg)} (see Repeated requests).`:'')]);
+  const rlI=rlInfo(),rlB=rl.length?(rlI.byI.get(rl[0].i)||[]).map(v=>v.g).find(g=>g.lvl==='out'):null;
+  if(rl.length)F.push(['warn',`${rl.length} rate-limited request${rl.length>1?'s':''} (429)`,`The client is sending too many requests. Look for retry loops or a script hammering the API.`+(hdr(rl[0].e.response.headers,'retry-after')?` Retry-After: ${hdr(rl[0].e.response.headers,'retry-after')}s.`:'')+(rlg?` Here it's ${rlg.method} ${repShort(rlg)}, called ${rlg.n} times in ${repSpan(rlg)} (see Repeated requests).`:'')+(rlB&&rlB.minS.at!==null?` Its rate limit (${rlLbl(rlB)}) resets at ${fmtUTC(Math.round(rlB.minS.at))} (see Rate limits).`:'')]);
+  if(rlI.out.length||rlI.near.length)F.push(rlFinding(rlI));
   if(rw.length){const g=rw[0],ex=rw.reduce((s,y)=>s+y.n-1,0),write=g.kind==='twice';
     const fs=g.statuses.filter(([s])=>s>=400||s===0).map(([s,c])=>(s||'ERR')+(c>1?' ×'+c:'')).join(', ');
     const what=g.kind==='retry'?`It kept firing after failing (${fs}) with little or no backoff.`:write?`The same ${g.method} with the same body went out twice ${g.span<1000?Math.round(g.span)+' ms':fmtMs(g.span)} apart, which can create duplicates (a double charge, two invites, two tickets). Usually a double click on a button that isn't disabled while saving, or a submit handler bound twice.`:`Same method, URL and body every time${g.dropped.length?' (only the cache-busting '+g.dropped.join(', ')+' param'+(g.dropped.length>1?'s':'')+' changed)':''}.${g.fails>g.rl?` ${g.fails} of them failed (${fs}).`:''}`;
@@ -425,7 +430,7 @@ function analyze(){
   if(cx.items.length)F.push(cxlFinding(cx));
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh,ne,hz,pz};A.tr=traceRows(A);return A;
+  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh,ne,hz,pz,rl:rlI};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -1909,6 +1914,108 @@ function pzHTML(v){
   <ol class="hops">${hops}</ol></div>`;
 }
 
+// Rate limits: most APIs say how much of the client's quota is left on every response, long before they start answering
+// 429. Read from X-RateLimit-* and X-Rate-Limit-* (limit, remaining, reset, used; per-resource suffixes like OpenAI's
+// -requests and -tokens become separate buckets), the IETF draft's RateLimit-Limit/-Remaining/-Reset, its newer RateLimit
+// and RateLimit-Policy fields ("name";r=…;t=… and "name";q=…;w=…), X-RateLimit-Reset-After, and Shopify's call-limit header.
+// Calls are grouped into one bucket per host, header style, name and limit: the server's name for the bucket when it gives
+// one (X-RateLimit-Resource, a RateLimit-Policy name), else calls to the same host with the same limit count as one bucket.
+// A reset that looks like an epoch (over 10^9) is taken as one; anything else is seconds from the response's Date header, so
+// reset times are on the server's clock even when the customer's is off. Doesn't depend on any threshold.
+const RL_NEAR=.1;
+function rlNum(v){const m=String(v??'').trim().match(/^-?\d+(?:\.\d+)?/);return m?+m[0]:null}
+function rlDur(v){v=String(v??'').trim();if(/^\d+(?:\.\d+)?$/.test(v))return +v;let s=0,ok=false;
+  v.replace(/(\d+(?:\.\d+)?)(ms|h|m|s)(?![a-z])/gi,(_,n,u)=>{ok=true;s+=+n*{ms:.001,s:1,m:60,h:3600}[u.toLowerCase()]});return ok?s:null}
+// A reset value as epoch seconds: an epoch (seconds or milliseconds), an HTTP or ISO date, or a delay from ref.
+function rlAt(v,ref,delta){v=String(v??'').trim();if(!v)return null;
+  if(/^\d+(?:\.\d+)?$/.test(v)){const n=+v;if(!delta){if(n>1e12)return n/1000;if(n>1e9)return n}return ref+n}
+  if(/\d{4}/.test(v)&&/[a-z]/i.test(v)){const t=Date.parse(v);if(!isNaN(t))return t/1000}
+  const d=rlDur(v);return d===null?null:ref+d}
+function rlOf(x){
+  const H=Array.isArray(x.e.response?.headers)?x.e.response.headers:[],rh=H,dt=Date.parse(hdr(rh,'date')),st=Date.parse(x.e.startedDateTime);
+  const ref=!isNaN(dt)?dt/1000:isNaN(st)?null:(st+Math.max(0,x.time||0))/1000,m=new Map();let res='';
+  const R=(sc,nm)=>{const k=sc+':'+nm;let r=m.get(k);if(!r)m.set(k,r={sc,nm,lim:null,rem:null,used:null,at:null,win:null,hdrs:[]});return r};
+  H.forEach(h=>{const n=String(h?.name??'').toLowerCase(),v=String(h?.value??'').trim();if(!v)return;let k;
+    if((k=n.match(/^(x-)?rate-?limit-(reset-after|limit|remaining|reset|used)(?:-(.+))?$/))){const r=R(k[1]?'x':'ietf',k[3]||''),f=k[2];r.hdrs.push([String(h.name),v]);
+      if(f==='limit'){r.lim=rlNum(v);const w=v.match(/;\s*w(?:indow)?=(\d+)/i);if(w)r.win=+w[1]}
+      else if(f==='remaining')r.rem=rlNum(v);else if(f==='used')r.used=rlNum(v);
+      else if(ref!==null)r.at=rlAt(v,ref,f==='reset-after'||!k[1])}
+    else if(/^x-ratelimit-(resource|bucket|scope)$/.test(n)){res=res||v;R('x','').hdrs.push([String(h.name),v])}
+    else if(n==='ratelimit'){
+      if(/\b(limit|remaining)\s*=/i.test(v)){const r=R('ietf',''),g=f=>{const q=v.match(new RegExp('\\b'+f+'\\s*=\\s*(\\d+(?:\\.\\d+)?)','i'));return q?+q[1]:null};
+        r.hdrs.push([String(h.name),v]);r.lim=g('limit')??r.lim;r.rem=g('remaining')??r.rem;const t=g('reset');if(t!==null&&ref!==null)r.at=ref+t}
+      else v.split(',').forEach(it=>{const nm=(it.match(/^\s*(?:"([^"]*)"|([A-Za-z*][\w*.:\/-]*))/)||[]),r=R('ietf',nm[1]??nm[2]??''),q=it.match(/;\s*r=(\d+)/),t=it.match(/;\s*t=(\d+)/);
+        r.hdrs.push([String(h.name),it.trim()]);if(q)r.rem=+q[1];if(t&&ref!==null)r.at=ref+ +t[1]})}
+    else if(n==='ratelimit-policy')v.split(',').forEach(it=>{const nm=it.match(/^\s*(?:"([^"]*)"|([A-Za-z*][\w*.:\/-]*))/),r=R('ietf',nm?nm[1]??nm[2]??'':''),q=it.match(/;\s*q=(\d+)/)||(!nm&&it.match(/^\s*(\d+)/)),w=it.match(/;\s*w=(\d+)/);
+      if(!q&&!w)return;r.hdrs.push([String(h.name),it.trim()]);if(q&&r.lim===null)r.lim=+q[1];if(w&&r.win===null)r.win=+w[1]})
+    else if(n==='x-shopify-shop-api-call-limit'){const q=v.match(/^(\d+)\s*\/\s*(\d+)/);if(q){const r=R('shop','');r.hdrs.push([String(h.name),v]);r.used=+q[1];r.lim=+q[2]}}});
+  const ra=hdr(rh,'retry-after').trim(),retry=ra?(/^\d+$/.test(ra)?+ra:(t=>isNaN(t)||isNaN(dt)?null:Math.max(0,(t-dt)/1000))(Date.parse(ra))):null;
+  return [...m.values()].map(r=>{if(r.rem===null&&r.used!==null&&r.lim!==null)r.rem=r.lim-r.used;if(r.sc==='x'&&!r.nm&&res)r.nm=res;r.retry=retry;r.ref=ref;return r}).filter(r=>r.rem!==null&&isFinite(r.rem))}
+function rlInfo(){
+  if(rlMemo)return rlMemo;
+  const m=new Map(),byI=new Map();
+  // A 429 is charged to the bucket that was at zero on that response; when none was, to every bucket on it.
+  entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i).forEach(x=>{const rs=rlOf(x),z=rs.some(r=>r.rem<=0);rs.forEach(r=>{
+    const k=x.host+'|'+r.sc+':'+r.nm+'|'+(r.lim??'?');let g=m.get(k);if(!g)m.set(k,g={k,host:x.host,nm:r.nm,sc:r.sc,ss:[]});g.ss.push({x,...r,hit:x.status===429&&(r.rem<=0||!z)})})});
+  const ORD={out:0,near:1,ok:2},groups=[...m.values()].map(g=>{const S=g.ss,n=S.length,first=S[0],last=S[n-1];
+    const lim=S.reduce((a,s)=>s.lim!==null&&(a===null||s.lim>a)?s.lim:a,null),win=S.map(s=>s.win).find(w=>w!==null)??null,min=Math.min(...S.map(s=>s.rem));
+    const minS=S.filter(s=>s.rem===min).pop(),n429=S.filter(s=>s.hit).length,lvl=min<=0||n429?'out':lim&&min/lim<=RL_NEAR?'near':'ok';
+    // A count that goes up means the window reset in between; the pace is measured since the last reset.
+    let resets=0,seg=0;for(let i=1;i<n;i++)if(S[i].rem>S[i-1].rem){resets++;seg=i}
+    const used=S[seg].rem-last.rem,dt=(last.x.start-S[seg].x.start)/1000,pace=used>0&&dt>0?used/dt:null;
+    const eps=new Map();S.forEach(s=>{const p=s.x.path.split('?')[0],ek=s.x.method+' '+s.x.host+p;const e=eps.get(ek)||{method:s.x.method,host:s.x.host,path:p,n:0};e.n++;e.s=s;eps.set(ek,e)});
+    const r429=S.find(s=>s.hit&&s.retry!==null);
+    return Object.assign(g,{n,first,last,lim,win,min,minS,n429,lvl,resets,used,dt,pace,retry:r429?r429.retry:null,span:(last.x.start-first.x.start)/1000,eps:[...eps.values()].sort((p,q)=>q.n-p.n)})});
+  groups.sort((p,q)=>ORD[p.lvl]-ORD[q.lvl]||(p.lim?p.min/p.lim:1)-(q.lim?q.min/q.lim:1)||p.first.x.start-q.first.x.start);
+  groups.forEach(g=>g.ss.forEach(s=>byI.set(s.x.i,[...(byI.get(s.x.i)||[]),{g,s}])));
+  return rlMemo={groups,byI,out:groups.filter(g=>g.lvl==='out'),near:groups.filter(g=>g.lvl==='near')};
+}
+function rlT(s){return s<1?fmtMs(s*1000):s<10?(Math.round(s*10)/10)+' s':fmtDur(s)}
+function rlLbl(g){return (g.host||'(no host)')+(g.nm?' · '+g.nm:'')}
+function rlCap(g){const u=/token/i.test(g.nm)&&g.sc==='x'?'token':/point|cost|credit/i.test(g.nm)?'point':'request';return g.lim===null?'limit not stated':g.lim+' '+u+(g.lim===1?'':'s')+(g.win?' per '+fmtDur(g.win):'')}
+function rlPct(g){if(!g.lim)return '';const p=Math.max(0,g.min)/g.lim*100;return p>0&&p<1?'under 1%':Math.round(p)+'%'}
+function rlReset(g){const s=g.minS;if(s.at===null)return '';const d=s.ref===null?null:s.at-s.ref;
+  return fmtUTC(Math.round(s.at))+(d===null?'':d>=0?`, ${rlT(d)} after ${s===g.last?'the last call':'that call'}`:`, ${rlT(-d)} before that call`)}
+function rlFell(g){const z=v=>Math.max(0,v);return g.n===1?`One call, with ${z(g.min)} left`:`Remaining went from ${g.first.rem} to ${z(g.last.rem)} over ${rlT(g.span)} across ${g.n} calls${g.min<g.last.rem&&g.min<g.first.rem?`, lowest ${z(g.min)}`:''}${g.resets?` (the window reset ${g.resets} time${g.resets>1?'s':''} along the way)`:''}`}
+function rlEp(g){const e=g.eps[0];return `${g.eps.length===1?(g.n>1?'Every call':'The call'):'Most calls'} went to ${e.method} ${e.host}${e.path}${g.eps.length>1?` (${e.n} of ${g.n})`:''}`}
+function rlBefore(g){return g.lim&&g.lim-g.first.rem>g.first.rem-g.min&&g.first.rem/g.lim<=.5?`It was already down to ${g.first.rem} of ${g.lim} when the capture started, so something other than this page used most of it: another tab, a background job or an integration sharing the same API key or account.`:''}
+function rlPace(g){if(!g.pace||g.last.rem<=0)return '';const left=g.last.rem/g.pace,s=g.last,ri=s.at!==null&&s.ref!==null?s.at-s.ref:null;
+  return `This capture used ${g.used} in ${rlT(g.dt)}. At that pace the ${g.last.rem} left run out in about ${rlT(left)}${ri===null?'':left<ri?`, ${rlT(ri-left)} before the window resets`:', after the window resets, so it holds at this pace'}.`}
+function rlShort(g){return `${g.lvl==='out'?'Rate limit ran out':g.lvl==='near'?'Rate limit close to running out':'Rate limit'} on ${rlLbl(g)} (${rlCap(g)}): ${Math.max(0,g.min)}${g.lim?' of '+g.lim:''} left${g.n429?', '+g.n429+' got 429':''}${rlReset(g)?', resets '+fmtUTC(Math.round(g.minS.at)):''}`}
+function rlFinding(r){
+  const O=r.out,N=r.near,g=O[0]||N[0],rs=rlReset(g),more=O.length?N[0]:N[1];
+  const nearS=v=>`${rlLbl(v)} was down to ${Math.max(0,v.min)} of ${v.lim} (${rlPct(v)})${rlReset(v)?' and resets at '+fmtUTC(Math.round(v.minS.at)):''}.`;
+  const tail=k=>k>0?` ${k} more under Rate limits.`:' Details under Rate limits.';
+  if(O.length)return ['warn',`${O.length} rate limit${O.length>1?'s':''} ran out${N.length?`, ${N.length} more close to it`:''}`,
+    `First: ${rlLbl(g)} (${rlCap(g)}). ${rlFell(g)}${g.n429?`, and ${g.n429} call${g.n429>1?'s':''} got 429`:''}. ${rlEp(g)}. ${rs?`It resets at ${rs}.`:'The response doesn\'t say when it resets.'}${g.retry!==null?` The 429 asked the client to wait ${rlT(g.retry)} (Retry-After).`:''} ${rlBefore(g)} The API answered every call, so this is the client's own traffic being throttled, not an outage: space the calls out or cache the result, and the 429s stop.${more?' Also: '+nearS(more):''}${tail(O.length+N.length-(more?2:1))}`.replace(/ {2,}/g,' ')];
+  return ['warn',`${N.length} rate limit${N.length>1?'s':''} close to running out`,
+    `${rlLbl(g)} (${rlCap(g)}) was down to ${Math.max(0,g.min)} left (${rlPct(g)}) by ${g.minS===g.last?'the last call':'its lowest point'}, and nothing got 429 yet. ${rs?`It resets at ${rs}.`:'The response doesn\'t say when it resets.'} ${rlBefore(g)} ${rlPace(g)} That's an integration about to be throttled, not an API that's down: the next burst gets 429s until the reset, so put the reset time in the ticket and look for whatever else uses the same key.${more?' Also: '+nearS(more):''}${tail(N.length-(more?2:1))}`.replace(/ {2,}/g,' ')];
+}
+// Remaining over time as a step line. The scale runs to the limit unless every count stayed under a quarter of it; then it
+// runs to the highest count seen, so a drop from 64 to 49 of 1000 is still visible.
+function rlSpark(g){
+  const S=g.ss,W=300,HH=40,mx=Math.max(1,...S.map(s=>s.rem)),top=g.lim&&(mx>=g.lim*.25||S.length<2)?Math.max(g.lim,mx):mx*1.15,t0=S[0].x.start,sp=S[S.length-1].x.start-t0;
+  const X=(s,i)=>sp>0?(s.x.start-t0)/sp*W:S.length>1?i/(S.length-1)*W:0,Y=s=>(3+(1-Math.max(0,s.rem)/top)*(HH-6)).toFixed(1);
+  let d=`M0,${Y(S[0])}`;S.forEach((s,i)=>{if(i)d+=` H${X(s,i).toFixed(1)} V${Y(s)}`});d+=` H${W}`;
+  const c=g.lvl==='out'?'var(--bad)':g.lvl==='near'?'var(--warn)':'var(--ok)';
+  return `<svg class="rls" viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none" role="img" aria-label="${esc(`Remaining went from ${g.first.rem} to ${g.last.rem}${g.lim?' of '+g.lim:''} over ${g.n} calls`)}"><line x1="0" x2="${W}" y1="${HH-3}" y2="${HH-3}" style="stroke:var(--line)" vector-effect="non-scaling-stroke"/><path d="${d} V${HH} H0 Z" style="fill:${c};fill-opacity:.12;stroke:none"/><path d="${d}" style="fill:none;stroke:${c};stroke-width:1.6" vector-effect="non-scaling-stroke"/></svg>
+  <div class="pzl"><span>${esc(String(g.first.rem))} left</span><span class="mid">${g.n} call${g.n>1?'s':''} over ${rlT(g.span)}${g.lim&&top!==g.lim?' · scale 0–'+Math.round(top)+' of '+g.lim:''}</span><span>${Math.max(0,g.last.rem)} left</span></div>`;
+}
+function rlHTML(g){
+  const cls=g.lvl==='out'?'bad':g.lvl==='near'?'':'ok',pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',P=[],rs=rlReset(g);
+  const tag=`<span class="pill ${g.lvl==='out'?'bad':g.lvl==='near'?'warn':'ok'}">${g.lvl==='out'?'ran out':g.lvl==='near'?'close':'headroom'}</span>`;
+  P.push([g.lvl==='out'?'bad':g.lvl==='near'?'warn':'ok',g.lvl==='out'?'ran out':g.lvl==='near'?'close':'lowest',`${Math.max(0,g.min)}${g.lim?' of '+g.lim+' ('+rlPct(g)+')':''} left${g.n429?`, and ${g.n429} call${g.n429>1?'s':''} got 429`:''}.`]);
+  P.push(['info','resets',rs||'The response doesn\'t say when it resets.']);
+  if(g.retry!==null)P.push(['warn','retry-after',`The 429 asked the client to wait ${rlT(g.retry)}.`]);
+  const bf=rlBefore(g),pa=g.lvl==='ok'?'':rlPace(g);if(bf)P.push(['info','before',bf]);if(pa)P.push(['info','pace',pa]);
+  const hop=e=>`<li class="hop" data-i="${e.s.x.i}" tabindex="0" title="${esc(e.s.x.url)}"><span class="arr">•</span><span class="pill ${pc(e.s.x.status)}">${e.s.x.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(e.method)}</b> <small>${esc(e.host)}</small> ${esc(e.path)}${e.n>1?' ×'+e.n:''}</span><span class="at" title="Remaining after the last call to this endpoint">${Math.max(0,e.s.rem)} left</span></li>`;
+  const hs=[...new Map(g.minS.hdrs.map(h=>[h[0].toLowerCase()+':'+h[1],h])).values()];if(g.minS.retry!==null&&g.minS.hit)hs.push(['Retry-After',hdr(g.minS.x.e.response?.headers,'retry-after')]);
+  return `<div class="chain ${cls} rl"><b>${esc(rlLbl(g))} · ${esc(rlCap(g))} ${tag}</b><span class="why">${esc(rlFell(g))}.</span>${rlSpark(g)}
+  <ul class="probs">${P.map(([k,l,t])=>`<li><span class="pill ${k}">${esc(l)}</span><span>${esc(t)}</span></li>`).join('')}</ul>
+  <ol class="hops">${g.eps.slice(0,5).map(hop).join('')}${g.eps.length>5?`<li class="hop more"><span class="arr">…</span><span class="u">${g.eps.length-5} more endpoints</span></li>`:''}</ol>
+  <span class="lbl">Headers at the lowest point</span><pre class="out">${esc(hs.slice(0,8).map(([n,v])=>n+': '+clip(v,200)).join('\n'))}</pre></div>`;
+}
+
 function initURLs(it){
   const out=[];if(!it||typeof it!=='object')return out;if(typeof it.url==='string')out.push(it.url);
   let s=it.stack,d=0;while(s&&typeof s==='object'&&d++<20){(Array.isArray(s.callFrames)?s.callFrames:[]).forEach(f=>{if(typeof f?.url==='string')out.push(f.url)});s=s.parent}
@@ -2200,6 +2307,8 @@ function render(){
     return `<h3 class="sec">Tokens (JWT) · ${parts.join(', ')||'all valid'} · ${w.length} decoded</h3><div class="chains">${w.slice(0,8).map(jwtHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Decoded from ${a.jw.bearer} Authorization: Bearer header${a.jw.bearer>1?'s':''}. Only the header and claims are read: the token and its signature are never shown, and the signature isn't verified. Times are by the customer's clock, when each request started.${a.jw.opaque?` ${a.jw.opaque} carried an opaque or encrypted token that can't be decoded.`:''}${w.length>8?` Showing 8 of ${w.length}.`:''}</p>`})():''}
   ${a.lv.groups.length?(()=>{const v=a.lv,parts=[v.failed.length?v.failed.length+' failed':'',v.flap.length?v.flap.length+' reconnecting':''].filter(Boolean);
     return `<h3 class="sec">Live connections · ${parts.join(', ')||'all opened'} · ${v.conns.length} WebSocket / SSE</h3><div class="chains">${v.groups.slice(0,8).map(liveHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">One card per endpoint. ↑ sent and ↓ received count data frames from the HAR's WebSocket messages (pings, pongs and close frames aren't counted). Open time runs to the close frame, or to the last frame when there isn't one (shown with ≥). A connection that ends with no close frame and is followed by a new one was cut by the network, not closed by the app or the server. Click a connection to see its handshake headers.${v.groups.length>8?` Showing 8 of ${v.groups.length}.`:''}</p>`})():''}
+  ${a.rl.groups.length?(()=>{const v=a.rl,G=v.groups,parts=[v.out.length?v.out.length+' ran out':'',v.near.length?v.near.length+' close':''].filter(Boolean);
+    return `<h3 class="sec">Rate limits · ${parts.join(', ')||'plenty left'} · ${G.length} bucket${G.length>1?'s':''}</h3><div class="chains">${G.slice(0,8).map(rlHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Read from every response's rate-limit headers: X-RateLimit-* and X-Rate-Limit-* (including per-resource ones like -requests and -tokens), the IETF RateLimit-* fields and RateLimit-Policy, and Shopify's call-limit header. Calls to the same host with the same limit count as one bucket unless the server names it (X-RateLimit-Resource or a policy name). A bucket is <span class="pill warn">close</span> at 10% or less left. Reset times come from an epoch in the header, or are counted from the response's Date header, so they're on the server's clock. Click a request to see its headers.${G.length>8?` Showing 8 of ${G.length}.`:''}</p>`})():''}
   ${a.rp.length?`<h3 class="sec">Repeated requests · ${a.rp.length}</h3>${repHTML(a.rp)}`:''}
   ${a.sz.list.length?`<h3 class="sec">Size &amp; compression · ${a.sz.list.length}</h3>${sizeHTML(a.sz)}`:''}
   ${a.ch.list.length?`<h3 class="sec">Caching · ${a.ch.list.length} of ${a.ch.checked} static asset${a.ch.checked>1?'s':''}</h3>${cacheHTML(a.ch)}`:''}
@@ -2259,7 +2368,7 @@ function detail(x){
   const body=e.response?.content?.text,ini=initDetail(x);
   $('#detailPanel').style.display='';
   $('#detail').innerHTML=`<div class="grid" style="grid-template-columns:1fr 1fr">
-  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}${(c=>c?` <span class="pill">cancelled</span> ${esc(cxlWhy(c))}`:'')(view?.a?.cx?.byI.get(x.i))}</dd>${(v=>v?`<dt>Network error</dt><dd><span class="mono">${esc(v.raw)}</span> · ${esc(v.d.what)} · ${esc(netWho(v,x.host))}</dd>`:'')(netInfo().byI.get(x.i))}<dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}${(v=>v?`<dt>Header size</dt><dd>${fmtB(v.tot)} of request headers${v.ck.size?` · Cookie ${fmtB(v.ck.size)} (${v.ck.list.length} cookie${v.ck.list.length===1?'':'s'})`:''} <span class="pill ${v.lvl==='near'?'warn':'bad'}">${v.rej?'rejected':v.lvl==='over'?'over limit':'near limit'}</span></dd>`:'')(hzInfo().byI.get(x.i))}${(v=>v?`<dt>Upload</dt><dd>${fmtB(v.size)} body${v.files.length?' · '+esc(v.files.slice(0,2).join(', ')):''}${v.limSrc==='range'?` · limit between ${fmtB(v.acc.size)} and ${fmtB(v.size)}`:v.lim?` · limit ${fmtB(v.lim)}${v.limSrc==='default'?' by default':''}`:''} <span class="pill ${v.kind==='rej'?'bad':'warn'}">${v.kind==='rej'?'too large':'cut off'}</span></dd>`:'')(pzInfo().byI.get(x.i))}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
+  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}${(c=>c?` <span class="pill">cancelled</span> ${esc(cxlWhy(c))}`:'')(view?.a?.cx?.byI.get(x.i))}</dd>${(v=>v?`<dt>Network error</dt><dd><span class="mono">${esc(v.raw)}</span> · ${esc(v.d.what)} · ${esc(netWho(v,x.host))}</dd>`:'')(netInfo().byI.get(x.i))}<dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}${(v=>v?`<dt>Header size</dt><dd>${fmtB(v.tot)} of request headers${v.ck.size?` · Cookie ${fmtB(v.ck.size)} (${v.ck.list.length} cookie${v.ck.list.length===1?'':'s'})`:''} <span class="pill ${v.lvl==='near'?'warn':'bad'}">${v.rej?'rejected':v.lvl==='over'?'over limit':'near limit'}</span></dd>`:'')(hzInfo().byI.get(x.i))}${(v=>v?`<dt>Upload</dt><dd>${fmtB(v.size)} body${v.files.length?' · '+esc(v.files.slice(0,2).join(', ')):''}${v.limSrc==='range'?` · limit between ${fmtB(v.acc.size)} and ${fmtB(v.size)}`:v.lim?` · limit ${fmtB(v.lim)}${v.limSrc==='default'?' by default':''}`:''} <span class="pill ${v.kind==='rej'?'bad':'warn'}">${v.kind==='rej'?'too large':'cut off'}</span></dd>`:'')(pzInfo().byI.get(x.i))}${(L=>L.length?`<dt>Rate limit</dt><dd>${L.slice(0,3).map(({g,s})=>`<span style="display:block">${esc(rlLbl(g))}: ${Math.max(0,s.rem)}${s.lim!==null?' of '+s.lim:''} left${s.at!==null?' · resets '+esc(fmtUTC(Math.round(s.at)).slice(11)):''}${g.lvl!=='ok'?` <span class="pill ${g.lvl==='out'?'bad':'warn'}">${g.lvl==='out'?'ran out':'close'}</span>`:''}</span>`).join('')}</dd>`:'')(rlInfo().byI.get(x.i)||[])}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
   ${ini.stack}
@@ -2431,6 +2540,7 @@ function summary(){
   const lvG=a.lv.groups.filter(g=>g.fails.length||g.flap);
   if(lvG.length){L.push('','**WebSocket and SSE connections**');lvG.slice(0,5).forEach(g=>{const f=g.fails[0];L.push(`- \`${g.kind==='ws'?'WebSocket':'SSE'} ${red?g.ep:g.cs[0].x.url}\`: ${g.n} connection${g.n>1?'s':''}${f?`, ${g.fails.length} failed (${liveWhy(f).s}) at ${f.x.e.startedDateTime}`:''}${g.flap?`, reconnected ${g.n-1} times in ${fmtMs(g.span)}${g.med!==null?', open ~'+fmtMs(g.med)+' each':''}${g.dropped?', '+g.dropped+(g.kind==='ws'?' cut with no close frame':' ended and reopened'):''}`:''}`)});if(lvG.length>5)L.push(`- …and ${lvG.length-5} more`)}
   if(a.rp.length){L.push('','**Repeated requests**');a.rp.slice(0,5).forEach(g=>L.push(`- \`${g.method} ${red?repShort(g):g.key}\` ×${g.n} in ${repSpan(g)} (${g.statuses.map(([s,c])=>(s||'ERR')+(c>1?' ×'+c:'')).join(', ')}): ${REP_LBL[g.kind]}`));if(a.rp.length>5)L.push(`- …and ${a.rp.length-5} more`)}
+  const rlF=[...a.rl.out,...a.rl.near];if(rlF.length){L.push('','**Rate limits running out**');rlF.slice(0,6).forEach(g=>L.push(`- \`${rlLbl(g)}\` (${rlCap(g)}): ${g.lvl==='out'?'ran out':'close, '+rlPct(g)+' left'}. ${rlFell(g)}${g.n429?', '+g.n429+' got 429':''}. ${rlReset(g)?'Resets '+rlReset(g):'No reset time in the headers'}${g.retry!==null?'. Retry-After '+rlT(g.retry):''}. Endpoints: ${g.eps.slice(0,3).map(e=>'`'+e.method+' '+e.host+e.path+'`'+(e.n>1?' ×'+e.n:'')).join(', ')}${g.eps.length>3?' …':''}`));if(rlF.length>6)L.push(`- …and ${rlF.length-6} more`)}
   if(a.su.flagged.length){L.push('','**Slow connection setup**');a.su.flagged.slice(0,5).forEach(h=>{const {parts,ls,reuse}=setupLine(h);L.push(`- \`${h.host||'(no host)'}\`: ${[parts.length?ls(parts):'',reuse?'opened '+reuse:'',h.probs.includes('share')?Math.round(h.share*100)+'% of its request time was setup':''].filter(Boolean).join('; ')}`)});L.push(`- Across all requests: setup ${fmtMs(a.su.setup)} vs server wait ${fmtMs(a.su.tot.wait)}`)}
   if(a.slowL.length){L.push('','**Slowest requests**');a.slowL.sort((p,q)=>q.time-p.time).slice(0,5).forEach(x=>L.push(`- \`${x.method} ${U(x)}\`: ${fmtMs(x.time)} (server wait ${fmtMs(x.e.timings?.wait)})`))}
   if(a.sz.list.length){L.push('','**Large or uncompressed responses**');a.sz.list.slice(0,5).forEach(z=>L.push(`- \`${U(z.x)}\`: ${fmtB(z.dec)}${z.wire>0&&z.wire!==z.dec?', '+fmtB(z.wire)+' on the wire':''}, ${z.comp?'compressed ('+(z.enc||'yes')+')':z.unc?'no compression, ~'+fmtB(z.save)+' likely saved by gzip/br':'binary'}`));if(a.sz.unc.length)L.push(`- Enabling compression would likely save ~${fmtB(a.sz.save)} in total`)}
@@ -2443,7 +2553,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0&&isCxl(x))r.push('Cancelled by the page (net::ERR_ABORTED): '+cxlWhy(cxlInfo().byI.get(x.i),true));
@@ -2460,6 +2570,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,b
   const bq=bmap?.get(x.i);if(bq)r.push(bhShort(bq));
   const zq=zmap?.get(x.i);if(zq)r.push(hzShort(zq));
   const uq=umap?.get(x.i);if(uq)r.push(pzShort(uq));
+  const rq=rmap?.get(x.i);if(rq)r.push(rlShort(rq));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -2468,11 +2579,12 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI,bmap=a.bh.byI,zmap=a.hz.byI,umap=a.pz.byI;
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs,...a.hz.xs,...a.pz.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI,bmap=a.bh.byI,zmap=a.hz.byI,umap=a.pz.byI,rmap=new Map();
+  [...a.rl.out,...a.rl.near].forEach(g=>{if(!rmap.has(g.minS.x.i))rmap.set(g.minS.x.i,g)});
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs,...a.hz.xs,...a.pz.xs,...[...rmap.values()].map(g=>g.minS.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -2756,6 +2868,12 @@ function makeSample(){
   // tracing tool even without the server's x-request-id. The export gateway also returns an AWS X-Ray trace header, and the
   // analytics vendor and the uploads host sit behind Cloudflare, which stamps a cf-ray on every response.
   const tp=(t,sp)=>({traceparent:'00-'+t+'-'+sp+'-01'});
+  // Rate limits. The API allows each org 1000 calls an hour and says so on every response (X-RateLimit-*, reset as an epoch).
+  // Northwind's nightly CRM sync shares the dashboard's API key and had already used 936 of them when this capture started,
+  // so the dashboard's own calls take it down to 51. The unread-count endpoint also has its own burst policy of 5 calls per
+  // 10 seconds (the IETF RateLimit and RateLimit-Policy fields), which the notification bell's re-fetch loop runs through.
+  const rlG=(()=>{let n=64;const at=String(T-CLK/1000+2460);return ()=>({'x-ratelimit-limit':'1000','x-ratelimit-remaining':String(n--),'x-ratelimit-reset':at})})();
+  const rlN=(r,t)=>({'ratelimit-policy':'"unread";q=5;w=10',ratelimit:`"unread";r=${r};t=${t}`});
   // What started each request (Chrome's _initiator): the HTML parser for the page's own tags, the app's API client in the
   // main bundle for its calls (with the component that asked), the analytics SDK bundled in vendor.js for the tracking
   // beacon, and two third-party scripts: the Chartwell embed SDK the reports chunk loads, and the HelpBubble chat widget.
@@ -2821,10 +2939,10 @@ function makeSample(){
     ini(mk('GET','https://media.acmecloud-usercontent.com/avatars/usr_4190/96.webp',0,'image/webp',0,{wait:31,recv:-1},{rt:'image',gap:0,dns:19,conn:23,ssl:30,ip:'',err:'net::ERR_BLOCKED_BY_RESPONSE',auth:'',reqH:{'sec-fetch-dest':'image','sec-fetch-mode':'no-cors','sec-fetch-site':'cross-site'},resH:{'cross-origin-resource-policy':'same-site','cache-control':'public, max-age=86400'}}),parser(PG,58)),
     // The customer is on a corporate VPN that resolves DNS through the office, inspects HTTPS and closes idle connections, so the
     // first API call pays a slow lookup and handshake, and every notification poll below opens a brand new connection.
-    ini(mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:142,recv:3},{dns:262,conn:156,ssl:341,rt:'fetch',gap:180,resH:{'x-request-id':'req_7Hc2KpX91'},sc:['acme_region=us-west-2; Domain=acmecloud.com; Path=/; Secure; SameSite=Lax'],body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),api('loadCurrentUser',96,'AppHeader',1204)),
+    ini(mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:142,recv:3},{dns:262,conn:156,ssl:341,rt:'fetch',gap:180,resH:{...rlG(),'x-request-id':'req_7Hc2KpX91'},sc:['acme_region=us-west-2; Domain=acmecloud.com; Path=/; Secure; SameSite=Lax'],body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),api('loadCurrentUser',96,'AppHeader',1204)),
     // The header and the sidebar each fetch /v2/me on mount, so it goes out twice while the first is still in flight.
-    ini(mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:139,recv:3},{rt:'fetch',gap:22,resH:{'x-request-id':'req_7Hc2KpX93'},body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),api('loadCurrentUser',96,'Sidebar',1377)),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/projects?limit=50',200,'application/json',9412,{wait:388,recv:11},{rt:'fetch',enc:'gzip',wire:2210,resH:{'x-request-id':'req_7Hc2LmQ04'}}),api('loadProjects',540,'ProjectList',2011)),
+    ini(mk('GET','https://api.acmecloud.io/v2/me',200,'application/json',812,{wait:139,recv:3},{rt:'fetch',gap:22,resH:{...rlG(),'x-request-id':'req_7Hc2KpX93'},body:'{"id":"usr_4182","email":"dana@northwind.co","role":"member","org":"org_northwind"}'}),api('loadCurrentUser',96,'Sidebar',1377)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/projects?limit=50',200,'application/json',9412,{wait:388,recv:11},{rt:'fetch',enc:'gzip',wire:2210,resH:{...rlG(),'x-request-id':'req_7Hc2LmQ04'}}),api('loadProjects',540,'ProjectList',2011)),
     // A service worker left over from the previous release (4.11) still answers feature flags from its Cache Storage, so the
     // flag that turned Reports v2 on for this org two days ago never reaches the app: it works in incognito, not in their
     // normal window. The app config is sent with a one-hour private max-age, so the browser reuses its disk copy.
@@ -2833,24 +2951,24 @@ function makeSample(){
     // The usage banner reads a static usage-banner.json that was left out of the 4.12 deploy. The app host's single-page-app
     // fallback answers every unknown path with index.html and a 200, so the banner's res.json() throws "Unexpected token '<'".
     ini(mk('GET','https://app.acmecloud.io/config/usage-banner.json',200,'text/html',1184,{wait:31,recv:1},{rt:'fetch',gap:0,enc:'br',wire:540,reqH:{accept:'application/json'},resH:{'cache-control':'no-cache'},body:SHELL}),api('loadUsageBanner',1940,'UsageBanner',2752)),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),api('loadInvoices',1287,'BillingSummary',2398)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/billing/invoices',403,'application/json',214,{wait:96,recv:1},{rt:'fetch',st:'Forbidden',reqH:tp('6e0c63257de34c926f9efcd03899a2b4','1a2b3c4d5e6f7081'),resH:{...rlG(),'x-request-id':'req_7Hc2Lr8Zt'},body:'{"error":{"code":"insufficient_role","message":"Role member cannot read billing. Required: admin or billing_manager."}}'}),api('loadInvoices',1287,'BillingSummary',2398)),
     ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/exports',502,'text/html',166,{wait:30012,recv:2},{rt:'fetch',st:'Bad Gateway',resH:{'x-request-id':'req_7Hc2M0aDe','x-amzn-trace-id':'Root=1-673b7c4e-5f1d2a9e8b3c4d6e7f8a9b0c;Parent=53995c3f42cd8ad8;Sampled=1'},body:'<html><body><h1>502 Bad Gateway</h1><p>upstream timed out (30s) while reading response header from export-worker</p></body></html>',reqH:{'content-type':'application/json','accept-encoding':'gzip, deflate, br, zstd',...tp('4bf92f3577b34da6a3ce929d0e0e4736','00f067aa0ba902b7')},post:'{"format":"csv","dataset":"members","columns":["email","role","seats","last_active"],"notify":"dana@northwind.co"}'}),api('startExport',1640,'onExportClick',2511)),
     // Requests the page cancelled, recorded the way Chrome does: status 0 with net::ERR_ABORTED. The usage forecast wraps its
     // fetch in a 10-second AbortController timeout, and the forecast service never answered in time. Each one borrows its
     // start from the gap of the request after it, so the rest of the timeline doesn't move.
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/usage/forecast?window=30d',0,'',0,{wait:9997,recv:-1},{rt:'fetch',gap:20,ip:'',err:'net::ERR_ABORTED'}),api('fetchWithTimeout',448,'UsageForecast',2876)),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:40,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{'x-request-id':'req_7Hc2M3vYp',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,reqH:tp('2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c','5e7a9c1b3d5f7a9c'),resH:{'x-request-id':'req_7Hc2M4bLq',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=1',200,'application/json',22140,{wait:2410,recv:18},{rt:'fetch',gap:40,enc:'gzip',wire:4380,reqH:tp('9a1f0c7e3b5d48a2b6c4e8f0d2a4c6e8','3c5e7a9b1d2f4a6c'),resH:{...rlG(),'x-request-id':'req_7Hc2M3vYp',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/members?page=2',200,'application/json',21880,{wait:2290,recv:17},{rt:'fetch',gap:20,enc:'gzip',wire:4290,reqH:tp('2d4f6a8c0e1b3d5f7a9c1e3b5d7f9a1c','5e7a9c1b3d5f7a9c'),resH:{...rlG(),'x-request-id':'req_7Hc2M4bLq',...memDep}}),api('loadMembers',1702,'MembersTable',2644)),
     ini(mk('GET','https://app.acmecloud.io/static/img/empty-state.png',404,'text/html',148,{wait:44,recv:1},{rt:'image',st:'Not Found'}),parser(PG,212)),
     // The customer's ad blocker stops the analytics call before it leaves the browser.
     ini(mk('POST','https://events.thirdparty-analytics.com/v1/track',0,'',0,{wait:-1,recv:-1},{rt:'fetch',st:'',gap:15,ip:'',err:'net::ERR_BLOCKED_BY_CLIENT',reqH:{'x-api-key':'tpa_live_8c41f9e2b7d05a63','content-type':'application/x-www-form-urlencoded'},post:'event=page_view&page=%2Fdashboard&org=org_northwind&anon_id=a_51c0e9',postMime:'application/x-www-form-urlencoded',params:[{name:'event',value:'page_view'},{name:'page',value:'/dashboard'},{name:'org',value:'org_northwind'},{name:'anon_id',value:'a_51c0e9'}]}),{type:'script',stack:{callFrames:[fr('sendEvent',VEND,20431,12),fr('track',VEND,20388,5),fr('trackPageView',MAIN,77,3)]}}),
     // The notification bell re-fetches on every render with a cache-busting ?_= param, until the API starts returning 429.
-    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732611',200,'application/json',58,{wait:66,recv:1},{rt:'fetch',conn:158,ssl:352,gap:30,resH:{'x-request-id':'req_7Hc2Mx1Aa'},body:'{"unread":3}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
-    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732794',200,'application/json',58,{wait:63,recv:1},{rt:'fetch',conn:161,ssl:338,gap:180,resH:{'x-request-id':'req_7Hc2Mx4Bc'},body:'{"unread":3}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
-    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732971',200,'application/json',58,{wait:70,recv:1},{rt:'fetch',conn:149,ssl:366,gap:175,resH:{'x-request-id':'req_7Hc2Mx8Cd'},body:'{"unread":3}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
-    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733158',200,'application/json',58,{wait:64,recv:1},{rt:'fetch',conn:163,ssl:344,gap:185,resH:{'x-request-id':'req_7Hc2MyB2e'},body:'{"unread":3}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
-    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733199',429,'application/json',96,{wait:61,recv:1},{rt:'fetch',conn:155,ssl:349,st:'Too Many Requests',resH:{'retry-after':'30','x-request-id':'req_7Hc2N1wTs'},body:'{"error":{"code":"rate_limited","message":"Too many requests"}}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
-    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733321',429,'application/json',96,{wait:58,recv:1},{rt:'fetch',conn:160,ssl:357,st:'Too Many Requests',gap:120,resH:{'retry-after':'30'}}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
+    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732611',200,'application/json',58,{wait:66,recv:1},{rt:'fetch',conn:158,ssl:352,gap:30,resH:{...rlG(),...rlN(3,10),'x-request-id':'req_7Hc2Mx1Aa'},body:'{"unread":3}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
+    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732794',200,'application/json',58,{wait:63,recv:1},{rt:'fetch',conn:161,ssl:338,gap:180,resH:{...rlG(),...rlN(2,10),'x-request-id':'req_7Hc2Mx4Bc'},body:'{"unread":3}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
+    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023732971',200,'application/json',58,{wait:70,recv:1},{rt:'fetch',conn:149,ssl:366,gap:175,resH:{...rlG(),...rlN(1,10),'x-request-id':'req_7Hc2Mx8Cd'},body:'{"unread":3}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
+    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733158',200,'application/json',58,{wait:64,recv:1},{rt:'fetch',conn:163,ssl:344,gap:185,resH:{...rlG(),...rlN(0,9),'x-request-id':'req_7Hc2MyB2e'},body:'{"unread":3}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
+    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733199',429,'application/json',96,{wait:61,recv:1},{rt:'fetch',conn:155,ssl:349,st:'Too Many Requests',resH:{...rlG(),...rlN(0,9),'retry-after':'30','x-request-id':'req_7Hc2N1wTs'},body:'{"error":{"code":"rate_limited","message":"Too many requests"}}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
+    ini(mk('GET','https://api.acmecloud.io/v2/notifications/unread?_=1795023733321',429,'application/json',96,{wait:58,recv:1},{rt:'fetch',conn:160,ssl:357,st:'Too Many Requests',gap:120,resH:{...rlG(),...rlN(0,9),'retry-after':'30'}}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('fetchUnread',MAIN,1102,9),fr('NotificationBell',MAIN,1131,5)]}}),
     ini(mk('GET','https://app.acmecloud.io/static/js/chunk-reports.11ab.js',200,'application/javascript',96420,{wait:41,recv:28},{rt:'script',enc:'br',wire:24870,resH:{'cache-control':'public, max-age=31536000, immutable'}}),{type:'script',stack:{callFrames:[fr('loadRoute',MAIN,310,22)]}}),
     // The reports route also loads a date-picker chunk and its own stylesheet. The date-picker chunk is the one from the previous
     // build, which the 4.12 deploy deleted, so the CDN's single-page-app fallback answers with index.html and a 200, and the
@@ -2858,14 +2976,14 @@ function makeSample(){
     // comes back as S3's default binary/octet-stream and Chrome won't apply it. Both show up as green 200s in DevTools.
     ini(mk('GET','https://app.acmecloud.io/static/js/chunk-datepicker.7f3c2e.js',200,'text/html',1184,{wait:29,recv:1},{rt:'script',gap:0,enc:'br',wire:540,resH:{'cache-control':'no-cache','x-content-type-options':'nosniff'},body:SHELL}),{type:'script',stack:{callFrames:[fr('loadRoute',MAIN,310,22)]}}),
     ini(mk('GET','https://app.acmecloud.io/static/css/chunk-reports.11ab.css',200,'binary/octet-stream',6840,{wait:33,recv:2},{rt:'stylesheet',gap:0,resH:{'cache-control':'public, max-age=31536000, immutable',server:'AmazonS3','x-cache':'Miss from cloudfront'}}),{type:'script',stack:{callFrames:[fr('loadRoute',MAIN,318,14)]}}),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/reports/weekly',200,'application/json',3120,{wait:1180,recv:6},{rt:'fetch',enc:'gzip',wire:1020,reqH:tp('8c3e5a7b9d1f2a4c6e8b0d2f4a6c8e0b','7a9c1e3b5d7f9a2c'),resH:{'x-request-id':'req_7Hc2P8kRr'}}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('loadWeeklyReport',REPJS,41,9)],parent:{description:'await',callFrames:[fr('WeeklyReport',REPJS,64,6)]}}}),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/reports/weekly',200,'application/json',3120,{wait:1180,recv:6},{rt:'fetch',enc:'gzip',wire:1020,reqH:tp('8c3e5a7b9d1f2a4c6e8b0d2f4a6c8e0b','7a9c1e3b5d7f9a2c'),resH:{...rlG(),'x-request-id':'req_7Hc2P8kRr'}}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('loadWeeklyReport',REPJS,41,9)],parent:{description:'await',callFrames:[fr('WeeklyReport',REPJS,64,6)]}}}),
     // The embedded weekly-usage chart calls the analytics vendor with its stale 10-minute token and gets 401.
     ini(mk('GET','https://embed.chartwell-bi.com/api/v1/dashboards/weekly-usage/data',401,'application/json',118,{wait:84,recv:1},{rt:'fetch',gap:30,dns:18,conn:24,ssl:32,ip:'34.120.81.17',st:'Unauthorized',auth:embTok,resH:{'www-authenticate':'Bearer realm="chartwell", error="invalid_token", error_description="The access token expired"','x-request-id':'cw_8b31f0e2','cf-ray':'8e4f2b1c9a7d3e21-SEA',warning:'299 chartwell-bi.com "Embed API v1 is deprecated and will be removed on 2027-01-31. Move to /api/v2/dashboards."'},body:'{"error":"token_expired","message":"Embed token expired. Mint a new one with POST /api/v1/embed/token."}'}),{type:'script',stack:{callFrames:[fr('fetchData','https://embed.chartwell-bi.com/sdk/v3/embed.min.js',0,18342),fr('render','https://embed.chartwell-bi.com/sdk/v3/embed.min.js',0,21907)],parent:{description:'await',callFrames:[fr('mountWeeklyChart',REPJS,87,8),fr('WeeklyReport',REPJS,70,6)]}}}),
     // Three calls that look green in DevTools but failed: a GraphQL resolver error, an invite rejected with success:false,
     // and an integration status that returns 200 with an error object.
-    ini(mk('POST','https://api.acmecloud.io/graphql',200,'application/json',236,{wait:212,recv:2},{rt:'fetch',gap:30,reqH:tp('b7d9f1a3c5e7092b4d6f8a0c2e4b6d8f','2b4d6f8a0c1e3b5d'),resH:{'x-request-id':'req_7Hc2Q2nGs'},post:'{"operationName":"OrgUsage","variables":{"org":"org_northwind"},"query":"query OrgUsage($org: ID!) { org(id: $org) { name usage { seats storageGb } } }"}',body:'{"data":{"org":{"name":"Northwind","usage":null}},"errors":[{"message":"Cannot return null for non-nullable field Usage.seats.","path":["org","usage","seats"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('gqlQuery',MAIN,452,11),fr('loadOrgUsage',MAIN,1902,9)],parent:{description:'await',callFrames:[fr('UsageCard',MAIN,2733,6)]}}}),
-    ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/invites',200,'application/json',124,{wait:156,recv:1},{rt:'fetch',gap:420,reqH:{'content-type':'application/json'},resH:{'x-request-id':'req_7Hc2Q9wEx'},post:'{"email":"sam@northwind.co","role":"member"}',body:'{"success":false,"code":"seat_limit_reached","message":"Seat limit reached (25 of 25). Upgrade the plan or remove a member."}'}),api('sendInvite',1755,'onInviteSubmit',2702)),
-    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/integrations/slack',200,'application/json',131,{wait:88,recv:1},{rt:'fetch',gap:40,resH:{'x-request-id':'req_7Hc2R0kTb'},body:'{"connected":true,"error":{"code":"token_revoked","message":"The Slack token was revoked by a workspace admin."}}'}),api('loadSlackStatus',1830,'IntegrationsPanel',2790)),
+    ini(mk('POST','https://api.acmecloud.io/graphql',200,'application/json',236,{wait:212,recv:2},{rt:'fetch',gap:30,reqH:tp('b7d9f1a3c5e7092b4d6f8a0c2e4b6d8f','2b4d6f8a0c1e3b5d'),resH:{...rlG(),'x-request-id':'req_7Hc2Q2nGs'},post:'{"operationName":"OrgUsage","variables":{"org":"org_northwind"},"query":"query OrgUsage($org: ID!) { org(id: $org) { name usage { seats storageGb } } }"}',body:'{"data":{"org":{"name":"Northwind","usage":null}},"errors":[{"message":"Cannot return null for non-nullable field Usage.seats.","path":["org","usage","seats"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('gqlQuery',MAIN,452,11),fr('loadOrgUsage',MAIN,1902,9)],parent:{description:'await',callFrames:[fr('UsageCard',MAIN,2733,6)]}}}),
+    ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/invites',200,'application/json',124,{wait:156,recv:1},{rt:'fetch',gap:420,reqH:{'content-type':'application/json'},resH:{...rlG(),'x-request-id':'req_7Hc2Q9wEx'},post:'{"email":"sam@northwind.co","role":"member"}',body:'{"success":false,"code":"seat_limit_reached","message":"Seat limit reached (25 of 25). Upgrade the plan or remove a member."}'}),api('sendInvite',1755,'onInviteSubmit',2702)),
+    ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/integrations/slack',200,'application/json',131,{wait:88,recv:1},{rt:'fetch',gap:40,resH:{...rlG(),'x-request-id':'req_7Hc2R0kTb'},body:'{"connected":true,"error":{"code":"token_revoked","message":"The Slack token was revoked by a workspace admin."}}'}),api('loadSlackStatus',1830,'IntegrationsPanel',2790)),
     // The Slack card's icon is asked for over https, but the app sits behind a load balancer that ends TLS and passes requests
     // on over http, so the app builds the redirect to the static host from the http it sees. The icon loads over plain http
     // and the page loses its padlock: mixed content, along with the legacy badge script below.
@@ -2940,7 +3058,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
