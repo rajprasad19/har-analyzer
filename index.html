@@ -169,6 +169,8 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .rl>b{overflow-wrap:anywhere}.rl>b .pill{vertical-align:1px;margin-left:4px}.rl .hop .at{flex:none;color:var(--dim);font:12px var(--mono)}.rl pre.out{white-space:pre-wrap;word-break:break-word}
 .rls{display:block;width:100%;height:40px;margin:4px 0 2px}
 @media (max-width:600px){.rl .hop .u small{display:none}.rl .pzl .mid{display:none}}
+.oi>b{overflow-wrap:anywhere}.oi>b .pill{vertical-align:1px;margin-left:4px}.oi .hop .at{flex:none;color:var(--dim);font:12px var(--mono)}.oi .kv dd{word-break:normal;overflow-wrap:anywhere;min-width:0}
+@media (max-width:600px){.oi .hop .u small{display:none}.oi .kv{grid-template-columns:minmax(0,1fr);gap:0}.oi .kv dd{margin-bottom:7px}}
 #setup td.host{max-width:220px}#setup th{white-space:nowrap}
 @media (max-width:600px){#setup .opt{display:none}#setup th,#setup td{padding:6px 4px}#setup th:first-child,#setup td:first-child{padding-left:8px}#setup td.host{max-width:80px}#setup th{white-space:normal}#setup .pill{padding:2px 4px;font-size:10.5px}#setup td.num{font-size:12px}}
 .env .kv{grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:7px 14px}
@@ -293,7 +295,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null,netMemo=null,hzMemo=null,pzMemo=null,rlMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null,netMemo=null,hzMemo=null,pzMemo=null,rlMemo=null,oiMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -325,7 +327,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;oiMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -372,6 +374,7 @@ function analyze(){
   else if(jw.bad.length){const u=jw.bad[0],n=jw.bad.length,early=u.st==='early';
     F.push(['warn',early?`${n} request${n>1?'s':''} sent with a token that wasn't valid yet`:`${n} request${n>1?'s':''} sent with a token about to expire`,`${u.x.method} ${shortU(u.x.url)}: ${jwtState(u)}. ${early?'The token\'s nbf (not-before) time was still in the future by the customer\'s clock, which usually means their clock is behind or the issuer\'s is ahead. Check the clock first if these calls get 401.'+(skewInfo().flagged?` The customer's clock is ${skewSay(skewInfo().skew)} the servers (see Environment).`:''):'Apps should refresh a minute or two before exp, so a little clock skew or a slow request doesn\'t turn it into a 401.'} Details under Tokens.`])}
   const sk=skewInfo();if(sk.flagged)F.push(skewFinding(sk,jw));
+  const oi=oiInfo();if(oi.items.length)F.push(oiFinding(oi));
   const jA=auth.filter(x=>jw.byI.get(x.i)?.st==='expired').length;
   if(auth.length)F.push(['warn',`${auth.length} auth failure${auth.length>1?'s':''} (401/403)`,`The session or token was rejected on ${by(auth)}. Likely an expired session, a missing permission or an SSO misconfiguration. Ask the customer to sign out and back in, then check their role.`+(jA?` ${jA===auth.length?(jA>1?'All of them':'It'):jA+' of them'} carried an expired token (see Tokens), so for ${jA>1?'those':'that one'} it's the app's token refresh, not the session or role.`:'')]);
   const rp=repeatedGroups(),rw=rp.filter(g=>g.warn),rlg=rw.find(g=>g.rl);
@@ -430,7 +433,7 @@ function analyze(){
   if(cx.items.length)F.push(cxlFinding(cx));
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh,ne,hz,pz,rl:rlI};A.tr=traceRows(A);return A;
+  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh,ne,hz,pz,rl:rlI,oi};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -2016,6 +2019,175 @@ function rlHTML(g){
   <span class="lbl">Headers at the lowest point</span><pre class="out">${esc(hs.slice(0,8).map(([n,v])=>n+': '+clip(v,200)).join('\n'))}</pre></div>`;
 }
 
+// SSO and OAuth errors. An identity provider reports a failed sign-in in a few places, and usually none of them is a failed
+// HTTP status: OAuth 2.0 / OIDC put error= (with error_description, error_uri and RFC 9207's iss) in the query or fragment of
+// the redirect back to the app; the token endpoint answers the code exchange with a JSON or form body carrying error=; a
+// SAML IdP POSTs (or redirects) a SAMLResponse whose StatusCode isn't Success; and an IdP that refuses to redirect at all
+// (redirect_uri not registered) shows its own error page on the authorize request. Each error is tied back to the authorize
+// request that started it (same state, else the same redirect_uri, else the last one sent to the same IdP) for the client_id,
+// redirect_uri and scope that were sent. Only codes, messages and those parameters are shown: never codes, tokens or assertions.
+// Each code is mapped to who can fix it, so the ticket goes to the right admin without asking the customer for screenshots.
+const OI_WHO={idp:['warn','IdP admin','the customer\'s identity-provider admin (whoever runs their Okta, Entra ID, Google Workspace or similar)'],
+  app:['info','SSO config','whoever owns the SSO connection settings: the client ID, redirect URIs and SAML settings, at the IdP and in the app'],
+  user:['','user','the user: it\'s something they did or need to do'],eng:['bad','engineering','engineering, since it\'s the app\'s own login code'],
+  vendor:['','IdP outage','the identity provider itself: check its status page and retry']};
+const OI_CODES={
+  access_denied:['The IdP refused to sign the user in, or the user clicked Cancel on the consent screen.','idp','If the description says the user isn\'t assigned to the app or is blocked by a policy, the IdP admin has to assign the user (or their group) to this app. If the user cancelled, have them sign in again and approve.'],
+  invalid_request:['The IdP rejected the sign-in request itself: a parameter was missing, repeated or not allowed (often redirect_uri, response_type or a PKCE code_challenge).','app','Compare the authorize request below with the app\'s registration at the IdP: redirect URI, allowed response types and PKCE settings.'],
+  unauthorized_client:['This client ID isn\'t allowed to use this flow (grant type or response type).','app','Turn on the grant type the app uses (authorization code, implicit, refresh token) in the app\'s registration at the IdP.'],
+  unsupported_response_type:['The IdP doesn\'t allow this response_type for this app.','app','Allow the response type in the app\'s registration, or change the response_type the app sends.'],
+  invalid_scope:['A requested scope isn\'t allowed for this app, or doesn\'t exist at this IdP.','app','Remove the scope from the request, or grant it to the app at the IdP.'],
+  server_error:['The IdP hit an internal error while handling the sign-in.','vendor','Retry. If it keeps happening, check the IdP\'s status page and open a case with them.'],
+  temporarily_unavailable:['The IdP is overloaded or down for maintenance.','vendor','Retry in a few minutes and check the IdP\'s status page.'],
+  login_required:['A silent sign-in (prompt=none) found no session at the IdP. Common when third-party cookies are blocked and the app renews tokens in a hidden iframe.','eng','The app should fall back to a normal, interactive sign-in when this comes back. If it happens right after login, check for blocked third-party cookies.'],
+  consent_required:['The user (or an admin) hasn\'t consented to the scopes the app asked for, and the request didn\'t allow a consent screen.','idp','An admin can grant consent for the whole organization at the IdP, or the app can send the user through an interactive sign-in.'],
+  interaction_required:['The IdP needs the user to do something (MFA, accept terms, pick an account), but the request said not to show any screens (prompt=none).','eng','The app should retry with an interactive sign-in.'],
+  account_selection_required:['The user is signed in to several accounts and has to pick one, but the request said not to show any screens.','eng','The app should retry with an interactive sign-in (or prompt=select_account).'],
+  redirect_uri_mismatch:['The redirect_uri sent isn\'t registered for this client ID. It has to match exactly: scheme, host, port, path and trailing slash.','app','Add the exact redirect URI below to the app\'s registration at the IdP, or fix the one the app sends.'],
+  invalid_client:['The IdP doesn\'t recognize the client ID, or the client secret (or other client authentication) is wrong or expired.','app','Check the client ID and rotate or re-enter the client secret in the app\'s SSO settings.'],
+  invalid_grant:['The authorization code or refresh token was rejected: expired, already used, issued to another client, sent with a different redirect_uri than the authorize request, or a PKCE code_verifier that doesn\'t match.','eng','Look at the app\'s callback: a code used twice (a double submit or a retried callback), a slow exchange, or a redirect_uri or code_verifier that changed between the two steps.'],
+  unsupported_grant_type:['The token endpoint doesn\'t allow this grant type for this client.','app','Enable the grant type in the app\'s registration at the IdP.'],
+  admin_policy_enforced:['The Google Workspace admin has blocked this app for the user\'s organization.','idp','The customer\'s Workspace admin has to allow (trust) the app under API controls.'],
+  org_internal:['The Google OAuth app is set to Internal, so only users in its own Workspace can sign in.','app','Switch the OAuth consent screen to External, or use an account in the app\'s own Workspace.'],
+  disallowed_useragent:['Google blocks sign-in from embedded web views.','user','Open the sign-in in a real browser instead of an in-app web view.'],
+  application_suspended:['The OAuth app has been suspended by the provider.','app','Check the app\'s status in the provider\'s developer settings.'],
+  bad_verification_code:['The authorization code was rejected: expired or already used.','eng','The callback is probably exchanging the same code twice or too late.'],
+  incorrect_client_credentials:['The client ID or client secret is wrong.','app','Re-enter the client secret in the app\'s settings.']};
+// Microsoft Entra ID puts its own AADSTS code at the start of error_description, and it's more specific than error=.
+const OI_AAD={50011:['The redirect URI sent doesn\'t match any reply URL registered for the app in Entra ID.','app','Add the exact redirect URI below under Authentication in the app registration.'],
+  500113:['The app registration in Entra ID has no reply URL at all.','app','Add the redirect URI below under Authentication in the app registration.'],
+  50105:['The user isn\'t assigned to this app in Entra ID, and the app requires assignment.','idp','The customer\'s Entra admin has to assign the user or their group to the enterprise app.'],
+  65001:['Nobody has consented to the permissions the app asks for in this tenant.','idp','A tenant admin has to grant admin consent for the app.'],
+  700016:['Entra ID can\'t find this client ID in the tenant: the app isn\'t registered there, or the sign-in went to the wrong tenant.','app','Check the client ID and the tenant in the authorize URL.'],
+  50194:['The app isn\'t multi-tenant, so it has to use its tenant-specific endpoint, not /common.','app','Point the app at its own tenant\'s authorize URL, or make the registration multi-tenant.'],
+  50020:['The user\'s account is from another tenant or identity provider and isn\'t a guest in this one.','idp','Invite the user as a guest, or have them sign in with an account in the right tenant.'],
+  50034:['The user doesn\'t exist in this tenant.','idp','Check the username, or have the admin create or invite the account.'],
+  90072:['The user\'s account doesn\'t exist in this tenant.','idp','Invite the user as a guest, or sign in to the right tenant.'],
+  53003:['Sign-in was blocked by a Conditional Access policy.','idp','The customer\'s Entra admin can see which policy in the sign-in logs.'],
+  50076:['The user has to complete MFA.','user','Have the user sign in interactively and finish MFA.'],
+  50079:['The user has to register for MFA first.','user','Have the user complete MFA registration, then sign in again.'],
+  50126:['Wrong username or password.','user','Have the user check their password or reset it.'],
+  50053:['The account is locked after too many attempts, or the sign-in came from a blocked IP.','idp','Wait for the lockout to end, or have the admin unlock it.'],
+  50057:['The user account is disabled in Entra ID.','idp','The customer\'s admin has to re-enable the account.'],
+  50058:['A silent sign-in found no signed-in user.','eng','The app should fall back to an interactive sign-in.'],
+  54005:['The authorization code was already redeemed.','eng','The callback is exchanging the same code twice.'],
+  70008:['The authorization code or refresh token has expired.','eng','Exchange the code right away, and refresh tokens before they expire.'],
+  7000215:['The client secret is wrong.','app','Check that the app sends the secret\'s value, not its ID.'],
+  7000222:['The client secret has expired.','app','Create a new secret in the app registration and update the app.']};
+const OI_SAML={Requester:['The IdP says the request from the app (the service provider) was wrong.','app'],Responder:['The IdP couldn\'t or wouldn\'t complete the sign-in.','idp'],
+  VersionMismatch:['The SAML version of the request isn\'t one the IdP supports.','app'],
+  AuthnFailed:['The IdP couldn\'t authenticate the user (wrong password, failed or cancelled MFA).','user','Have the user sign in at the IdP directly to check their account.'],
+  InvalidNameIDPolicy:['The app asked for a NameID format the IdP isn\'t set up to send for it (for example emailAddress when the IdP sends persistent IDs).','app','Make the NameID format match on both sides: in the app\'s SAML settings (NameIDPolicy) and in the IdP\'s app or connection, or use unspecified.'],
+  NoAuthnContext:['The app required a sign-in method (RequestedAuthnContext) the user didn\'t sign in with, such as a password when they used Windows or certificate sign-in.','app','Remove or relax RequestedAuthnContext in the app\'s SAML settings, or allow that method at the IdP.'],
+  NoPassive:['The app asked for a silent sign-in (IsPassive), but the user has no session at the IdP.','eng','The app should retry without IsPassive.'],
+  RequestDenied:['The IdP refused to answer: usually the user isn\'t assigned to the app, or a policy blocked them.','idp','The IdP admin has to assign the user to this app or check the policy that blocked it.'],
+  UnknownPrincipal:['The IdP doesn\'t know this user.','idp','Check the account exists at the IdP and is assigned to this app.'],
+  RequestUnsupported:['The IdP doesn\'t support something in the request.','app','Compare the app\'s SAML settings with what the IdP supports (binding, signing, NameID).'],
+  UnsupportedBinding:['The IdP can\'t answer with the binding the app asked for.','app','Use HTTP-POST for the response, as most IdPs expect.'],
+  InvalidAttrNameOrValue:['An attribute in the request has a name or value the IdP doesn\'t accept.','app','Check the attribute mappings in the app\'s SAML settings.'],
+  NoAvailableIDP:['None of the identity providers the request allowed is available.','app','Check the IdP list in the SAML request or proxy.'],NoSupportedIDP:['None of the allowed identity providers is supported.','app','Check the IdP list in the SAML request or proxy.'],
+  PartialLogout:['Logout didn\'t finish at every app.','eng','Expected now and then; the other sessions end when they expire.'],ResourceNotRecognized:['The IdP doesn\'t recognize the resource in the request.','app','Check the entity ID and ACS URL configured at the IdP.']};
+const OI_IDP=[[/(^|\.)okta(preview|-emea)?\.com$/,'Okta'],[/^(login\.(microsoftonline|microsoft|windows)\.(com|net|us)|sts\.windows\.net|login\.partner\.microsoftonline\.cn)$|\.(b2clogin|ciamlogin)\.com$/,'Microsoft Entra ID'],[/^(accounts\.google\.com|oauth2\.googleapis\.com)$/,'Google'],
+  [/(^|\.)auth0\.com$/,'Auth0'],[/(^|\.)onelogin\.com$/,'OneLogin'],[/(^|\.)(pingone|pingidentity)\.(com|eu|asia|ca)$/,'Ping Identity'],[/(^|\.)jumpcloud\.com$/,'JumpCloud'],[/^github\.com$/,'GitHub'],[/(^|\.)amazoncognito\.com$/,'Amazon Cognito'],[/(^|\.)duosecurity\.com$/,'Duo']];
+function oiOwn(o,k){return Object.prototype.hasOwnProperty.call(o,k)?o[k]:undefined}
+function oiIdp(u){let y;try{y=new URL(u)}catch{return {host:'',name:clip(u,80)}}const h=bareHost(y.host),m=OI_IDP.find(([r])=>r.test(h));
+  return {host:y.host,name:m?m[1]:/\/adfs\//i.test(y.pathname)?'AD FS':/\/realms\//.test(y.pathname)?'Keycloak':y.host}}
+function oiPar(u,b){try{const y=new URL(u,b);return {y,q:new URLSearchParams(y.search),f:new URLSearchParams(y.hash.replace(/^#/,''))}}catch{return null}}
+function oiErrIn(u,b,ruris){const p=oiPar(u,b);if(!p)return null;
+  for(const [where,P] of [['query',p.q],['fragment',p.f]]){const c=(P.get('error')||'').trim();if(!c)continue;const d=P.get('error_description')||'';
+    if(oiOwn(OI_CODES,c)||/AADSTS\d{4,}/.test(d)||/^[a-z][a-z0-9_.-]{2,60}$/.test(c)&&(d||P.has('error_uri')||P.has('state')||ruris.has(p.y.origin+p.y.pathname)))
+      return {where,code:clip(c,80),desc:clip(d,400),uri:clip(P.get('error_uri')||'',300),iss:P.get('iss')||'',state:P.get('state')||'',cbBase:p.y.origin+p.y.pathname,key:p.y.origin+p.y.pathname+'|'+c}}
+  return null}
+function oiAuthz(x){const p=oiPar(x.url);if(!p||!/^https?:$/.test(p.y.protocol))return null;const q=p.q,cid=q.get('client_id');
+  if(!cid||!(q.has('response_type')||q.has('redirect_uri')))return null;let rb='';try{const r=new URL(q.get('redirect_uri'));rb=r.origin+r.pathname}catch{}
+  return {x,cid:clip(cid,120),ruri:clip(q.get('redirect_uri')||'',300),rb,scope:clip(q.get('scope')||'',200),rtype:clip(q.get('response_type')||'',60),prompt:clip(q.get('prompt')||'',40),state:q.get('state')||'',pkce:q.has('code_challenge')}}
+function oiForm(s){try{return new URLSearchParams(s)}catch{return new URLSearchParams()}}
+function oiPost(x){const pd=x.e.request?.postData;if(!pd)return new URLSearchParams();
+  if(typeof pd.text==='string'&&pd.text)return oiForm(pd.text.slice(0,4e5));
+  const P=new URLSearchParams();if(Array.isArray(pd.params))pd.params.forEach(p=>{if(p&&typeof p.name==='string'){let v=String(p.value??'');if(/%[0-9a-f]{2}/i.test(v))try{v=decodeURIComponent(v.replace(/\+/g,' '))}catch{}P.append(p.name,v)}});return P}
+function oiToken(x){if(x.method!=='POST'||!/\/(token|access_token)\/?$/i.test(x.path.split('?')[0]))return null;
+  const t=bodyOf(x).trim();if(!t||t.length>2e5)return null;let o=null;
+  if(t[0]==='{'){try{o=JSON.parse(t)}catch{}}else if(/(^|&)error=/.test(t))o=Object.fromEntries(oiForm(t));
+  if(!o||typeof o!=='object'||typeof o.error!=='string'||!o.error.trim())return null;
+  const P=oiPost(x),d=typeof o.error_description==='string'?o.error_description:'';
+  return {code:clip(o.error,80),desc:clip(d,400),uri:clip(typeof o.error_uri==='string'?o.error_uri:'',300),grant:clip(P.get('grant_type')||'',60),cid:clip(P.get('client_id')||'',120),ruri:clip(P.get('redirect_uri')||'',300),verifier:P.has('code_verifier')}}
+function oiXML(v){v=String(v||'').replace(/\s+/g,'+');if(!v||v.length>4e5)return '';try{const b=atob(v);const t=new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)));return /<[\w:.-]*Response\b/.test(t)?t:''}catch{return ''}}
+function oiSaml(x){
+  let xml=oiXML(oiPost(x).get('SAMLResponse'));if(!xml){const p=oiPar(x.url);xml=oiXML(p?.q.get('SAMLResponse'))}if(!xml)return null;
+  const root=xml.match(/<(?:[\w.-]+:)?(Response|LogoutResponse|ArtifactResponse)\b([^>]*)>/);if(!root)return null;
+  const at=n=>((root[2].match(new RegExp('\\b'+n+'\\s*=\\s*"([^"]*)"'))||[])[1]||'');
+  const codes=[...xml.matchAll(/<(?:[\w.-]+:)?StatusCode\b[^>]*?\bValue\s*=\s*"([^"]*)"/g)].map(m=>m[1]);if(!codes.length||/:Success$/.test(codes[0]))return null;
+  const sm=xml.match(/<(?:[\w.-]+:)?StatusMessage\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?StatusMessage>/),iss=xml.match(/<(?:[\w.-]+:)?Issuer\b[^>]*>([^<]*)</);
+  const nm=s=>String(s).split(':').pop();
+  return {top:nm(codes[0]),sub:codes[1]?nm(codes[1]):'',topFull:codes[0],subFull:codes[1]||'',msg:clip(hjDecode(sm?sm[1]:''),400),issuer:clip(iss?hjDecode(iss[1]):'',200),dest:clip(at('Destination'),300),inResp:clip(at('InResponseTo'),120),logout:root[1]==='LogoutResponse'}}
+function oiPage(z){const x=z.x;if(x.status>=300&&x.status<400)return null;
+  const t=hjDecode(bodyOf(x).slice(0,3e5).replace(/<(script|style)\b[\s\S]*?<\/\1>/gi,' '));const aad=(t.match(/AADSTS(\d{4,})/)||[])[1]||'';
+  const lit=(t.match(/\b(redirect_uri_mismatch|invalid_client|invalid_request|unauthorized_client|invalid_scope|access_denied|unsupported_response_type|org_internal|admin_policy_enforced|disallowed_useragent)\b/)||[])[1]||'';
+  const ru=/redirect[_ ]?ur[il]/i.test(t);if(!aad&&!lit&&!(x.status>=400&&ru))return null;
+  const code=lit||(aad?'':'redirect_uri_mismatch'),s=(aad?t.match(/AADSTS\d+:?[^.]{0,240}\.?/):lit?t.match(new RegExp('[^.]{0,160}'+lit+'[^.]{0,160}\\.?')):t.match(/[^.]{0,160}redirect[_ ]?ur[il][^.]{0,160}\.?/i))||[''];
+  return {code,aad,desc:clip(s[0],300),inferred:!lit&&!aad}}
+function oiInfo(){
+  if(oiMemo)return oiMemo;
+  const ord=entries.slice().sort((p,q)=>p.start-q.start||p.i-q.i),AZ=ord.map(oiAuthz).filter(Boolean),ruris=new Set(AZ.map(z=>z.rb).filter(Boolean)),items=[],byKey=new Map();
+  const azFor=(it,before)=>{const pr=AZ.filter(z=>z.x.start<=before.start&&z.x!==before);
+    return (it.state&&pr.filter(z=>z.state===it.state).pop())||(it.cbBase&&pr.filter(z=>z.rb===it.cbBase).pop())||(it.src&&pr.filter(z=>z.x.host===it.src.host&&z.x!==it.src).pop())||(it.src&&AZ.find(z=>z.x===it.src))||null};
+  ord.forEach(x=>{const r=x.e.response||{};
+    if(x.status>=300&&x.status<400){const loc=r.redirectURL||hdr(r.headers,'location'),e=loc?oiErrIn(loc,x.url,ruris):null;
+      if(e&&(!byKey.has(e.key)||byKey.get(e.key).cb)){let to='';try{to=new URL(loc,x.url).href}catch{}const it={kind:'oauth',...e,src:x,to};byKey.set(e.key,it);items.push(it)}}
+    const e=oiErrIn(x.url,undefined,ruris);
+    if(e){const it=byKey.get(e.key);if(it&&!it.cb&&it.src!==x&&normU(it.to)===normU(x.url))it.cb=x;else if(!it||it.cb){const n={kind:'oauth',...e,cb:x};byKey.set(e.key,n);items.push(n)}}
+    const tk=oiToken(x);if(tk)items.push({kind:'token',...tk,x});
+    const sm=oiSaml(x);if(sm)items.push({kind:'saml',...sm,x})});
+  AZ.forEach(z=>{if(items.some(it=>it.src===z.x))return;const pg=oiPage(z);if(pg)items.push({kind:'page',...pg,x:z.x,az:z})});
+  items.forEach(it=>{
+    if(it.kind==='oauth'){it.x=it.src||it.cb;it.az=azFor(it,it.x);const ref=it.cb?hdr(it.cb.e.request?.headers,'referer'):'';
+      const cbHost=(()=>{try{return new URL(it.cb?.url||it.to).host}catch{return ''}})();
+      it.idp=it.iss?oiIdp(it.iss):it.src&&it.src.host!==cbHost?oiIdp(it.src.url):it.az?oiIdp(it.az.x.url):ref&&(()=>{try{return new URL(ref).host!==cbHost}catch{return false}})()?oiIdp(ref):{host:'',name:''}}
+    else if(it.kind==='token'){it.idp=oiIdp(it.x.url);it.az=it.cid?AZ.filter(z=>z.cid===it.cid&&z.x.start<=it.x.start).pop()||null:AZ.filter(z=>z.x.host===it.x.host&&z.x.start<=it.x.start).pop()||null;
+      if(it.az){it.cid=it.cid||it.az.cid;it.ruri=it.ruri||it.az.ruri}}
+    else if(it.kind==='saml'){const ref=hdr(it.x.e.request?.headers,'referer')||hdr(it.x.e.request?.headers,'origin');it.idp=it.issuer?(/^https?:\/\//i.test(it.issuer)?oiIdp(it.issuer):{host:'',name:clip(it.issuer,80)}):ref?oiIdp(ref):{host:'',name:''}}
+    else it.idp=oiIdp(it.x.url);
+    if(it.az){it.cid=it.cid||it.az.cid;it.ruri=it.ruri||it.az.ruri;it.scope=it.az.scope;it.rtype=it.az.rtype;it.prompt=it.az.prompt}
+    const ex=oiExplain(it);Object.assign(it,ex);
+    it.silent=it.prompt==='none'&&/^(login|consent|interaction|account_selection)_required$/.test(it.code);it.sev=it.silent?'warn':'bad';
+    it.xs=[...new Set([it.az?.x,it.src,it.cb,it.x].filter(Boolean))].sort((p,q)=>p.start-q.start||p.i-q.i)});
+  items.sort((p,q)=>(p.sev==='bad'?0:1)-(q.sev==='bad'?0:1)||p.x.start-q.x.start||p.x.i-q.x.i);
+  const byI=new Map();items.forEach(it=>it.xs.forEach(x=>{if(!byI.has(x.i))byI.set(x.i,it)}));
+  return oiMemo={items,byI,xs:[...new Set(items.map(it=>it.x))],bad:items.filter(it=>it.sev==='bad')};
+}
+function oiExplain(it){
+  if(it.kind==='saml'){const t=oiOwn(OI_SAML,it.top)||['The IdP returned a status other than Success.','idp'],s=it.sub?oiOwn(OI_SAML,it.sub):undefined;
+    return {label:it.sub?it.top+' / '+it.sub:it.top,mean:s?s[0]:t[0],who:s?s[1]:t[1],fix:s&&s[2]?s[2]:it.top==='Requester'?'Compare the app\'s SAML settings (entity ID, ACS URL, NameID format, signing) with its configuration at the IdP.':'Check the IdP\'s logs for this sign-in; the InResponseTo ID below finds it.'}}
+  const aad=it.aad||(it.desc.match(/AADSTS(\d{4,})/)||[])[1]||'',A=oiOwn(OI_AAD,aad),C=oiOwn(OI_CODES,it.code);
+  const k=A?[A[0],A[1],A[2]]:C?[C[0],C[1],C[2]]:it.kind==='token'?['The token endpoint refused to exchange the code or refresh the token.','eng','Check the token request below against the app\'s registration at the IdP.']:['The identity provider sent back an error instead of signing the user in.','idp','Search the IdP\'s documentation for this code, and check its sign-in logs for this time.'];
+  return {aad,label:(it.code||'error page')+(aad?' · AADSTS'+aad:''),mean:k[0],who:k[1],fix:k[2]}}
+function oiName(it){return it.idp?.name||'The identity provider'}
+function oiShort(it){return `${it.kind==='saml'?'SAML':'SSO'} error from ${oiName(it)}: ${it.label}${it.desc?' ("'+clip(it.desc,120)+'")':it.msg?' ("'+clip(it.msg,120)+'")':''}; route to ${OI_WHO[it.who][1]}`}
+function oiWhere(it){return it.kind==='oauth'?(it.cb?`in the redirect back to ${shortU(it.cb.url)}`:`in the redirect to ${shortU(it.to)}${it.where==='fragment'?' (after the #, so the server never saw it)':''}`)
+  :it.kind==='token'?`from the token endpoint ${shortU(it.x.url)} (${it.x.status})`:it.kind==='saml'?`in the SAMLResponse posted to ${shortU(it.x.url)} (HTTP ${it.x.status})`:`as its own error page on the sign-in request (HTTP ${it.x.status})`}
+function oiFinding(o){
+  const I=o.items,g=I[0],n=I.length,quiet=I.every(it=>it.xs.every(x=>x.status>0&&x.status<400));
+  const sent=g.cid?` The app sent client_id ${g.cid}${g.ruri?' and redirect_uri '+g.ruri:''}.`:g.kind==='saml'&&g.dest?` The response was for ${g.dest}${g.inResp?' (InResponseTo '+g.inResp+')':''}.`:'';
+  return [I.some(it=>it.sev==='bad')?'bad':'warn',`${n} sign-in error${n>1?'s':''} from the identity provider`,
+    `First: ${oiName(g)} returned ${g.label} ${oiWhere(g)}${(q=>q?': "'+clip(q,160).replace(/[.!]+$/,'')+'"':'')(g.desc||g.msg)}. ${g.mean} ${g.fix} Route it to ${OI_WHO[g.who][2]}.${sent}${quiet?' Every HTTP status in the flow looks fine, so this doesn\'t show up as a failed request anywhere else.':''}${n>1?` ${n-1} more under SSO & OAuth errors.`:' Details under SSO & OAuth errors.'}`];
+}
+function oiHTML(it){
+  const w=OI_WHO[it.who],pc=s=>s>=400||s===0?'bad':s>=300?'info':'ok',P=[];
+  P.push(['info','means',it.mean]);P.push([w[0]||'','fix',it.fix]);P.push([w[0]||'','route to',w[2].replace(/^./,c=>c.toUpperCase())+'.']);
+  if(it.silent)P.push(['info','silent',`The request asked for prompt=none, so this is the expected answer when no interactive sign-in is allowed. It only matters if the app doesn't fall back to a normal sign-in.`]);
+  if(it.inferred)P.push(['warn','inferred','The page mentions the redirect URI but gives no error code, so this is a best guess. The page title is below.']);
+  if(it.where==='fragment'&&it.kind==='oauth')P.push(['info','fragment','The error came back after the # in the URL, so it never reached the app\'s server logs, only its JavaScript.']);
+  if(it.kind==='token'&&it.grant)P.push(['info','grant',`grant_type=${it.grant}${it.verifier?', with a PKCE code_verifier':''}`]);
+  const kv=[['IdP',it.idp?.host&&it.idp.name!==it.idp.host?it.idp.name+' ('+it.idp.host+')':it.idp?.name||'not in the HAR'],['client_id',it.cid],['redirect_uri',it.ruri],['scope',it.scope],['response_type',it.rtype],['prompt',it.prompt],
+    ...(it.kind==='saml'?[['Issuer',it.issuer],['Destination',it.dest],['InResponseTo',it.inResp],['StatusCode',it.topFull],['Sub-status',it.subFull]]:[]),['error_uri',it.uri]].filter(([,v])=>v);
+  const hop=x=>`<li class="hop" data-i="${x.i}" tabindex="0" title="${esc(x.url)}"><span class="arr">${x===it.az?.x?'•':'↳'}</span><span class="pill ${pc(x.status)}">${x.status||'ERR'}</span><span class="u"><b class="mono" style="font-weight:600">${esc(x.method)}</b> <small>${esc(x.host)}</small> ${esc(x.path.split('?')[0])}</span><span class="at">${x===it.az?.x?'sign-in request':x===it.src?'IdP redirect':x===it.cb?'callback':it.kind==='saml'?'SAML response':it.kind==='token'?'token exchange':'error page'}</span></li>`;
+  const quote=it.desc||it.msg;
+  return `<div class="chain ${it.sev==='bad'?'bad':''} oi"><b>${esc(oiName(it))} · <span class="mono">${esc(it.label)}</span> <span class="pill ${w[0]}">${esc(w[1])}</span></b><span class="why">${quote?'“'+esc(quote)+'”':'No description was sent with the error.'} ${esc(oiWhere(it))}.</span>
+  <ul class="probs">${P.map(([k,l,t])=>`<li><span class="pill ${k}">${esc(l)}</span><span>${esc(t)}</span></li>`).join('')}</ul>
+  <ol class="hops">${it.xs.map(hop).join('')}</ol>
+  ${kv.length?`<span class="lbl">${it.kind==='saml'?'From the SAML response':'What the app sent'}</span><dl class="kv">${kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd class="mono">${esc(v)}</dd>`).join('')}</dl>`:''}</div>`;
+}
+
 function initURLs(it){
   const out=[];if(!it||typeof it!=='object')return out;if(typeof it.url==='string')out.push(it.url);
   let s=it.stack,d=0;while(s&&typeof s==='object'&&d++<20){(Array.isArray(s.callFrames)?s.callFrames:[]).forEach(f=>{if(typeof f?.url==='string')out.push(f.url)});s=s.parent}
@@ -2291,6 +2463,8 @@ function render(){
   ${a.bh.items.length?`<h3 class="sec">Blocked by response headers · ${a.bh.items.length}</h3><div class="chains">${a.bh.items.slice(0,8).map(bhHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Requests the server answered, but whose own headers told the browser this page may not use the response: X-Frame-Options and CSP frame-ancestors on iframes, Cross-Origin-Resource-Policy on images, scripts, stylesheets and media loaded without CORS, and the page's Cross-Origin-Embedder-Policy. Chrome records these as status 0 with net::ERR_BLOCKED_BY_RESPONSE, so they look like CORS or a network failure. Each one names the header, its value and whose server has to change it.${a.bh.items.length>8?` Showing 8 of ${a.bh.items.length}. All of them are in the CSV.`:''}</p>`:''}
   ${a.ne.groups.length?(()=>{const v=a.ne,n=v.items.length,k=v.groups.length,nn=v.none.length;
     return `<h3 class="sec">Network errors · ${n} request${n>1?'s':''} · ${(c=>c+' code'+(c>1?'s':''))(new Set(v.groups.map(g=>g.k)).size)}</h3><div class="chains">${v.groups.slice(0,8).map(netHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Status 0 means no HTTP response came back, and Chrome writes the reason into the HAR (its _error field). Grouped by error code and host, with whose side each one is on and what to check next. Requests another check already explains (cancelled, a failed CORS preflight, CSP, mixed content, an extension, the response's own headers, an upload cut off for its size, WebSockets) are left to that check.${nn?` ${nn} other status-0 request${nn>1?'s have':' has'} no error code in the HAR (Firefox and Safari usually leave it out), so the console is the only place that says why.`:''}${k>8?` Showing 8 of ${k}. All of them are in the CSV.`:''}</p>`})():''}
+  ${a.oi.items.length?(()=>{const v=a.oi,ns=v.items.filter(it=>it.kind==='saml').length,no=v.items.length-ns,pl=(c,w)=>c+' '+w+(c>1?'s':'');
+    return `<h3 class="sec">SSO &amp; OAuth errors · ${[no?pl(no,'OAuth/OIDC error'):'',ns?pl(ns,'SAML error'):''].filter(Boolean).join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(oiHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Read from the redirects back to the app (error and error_description in the query, or after the #), token endpoint responses, the StatusCode inside SAML responses, and IdP error pages on the sign-in request itself. Each error is tied to the sign-in request that started it, for the client_id, redirect_uri and scope the app sent, and labelled with who can fix it. Codes, tokens and assertions are never shown.${v.items.length>8?` Showing the first 8 of ${v.items.length}. All of them are in the CSV.`:''}</p>`})():''}
   ${a.rc.length?`<h3 class="sec">Redirect chains · ${a.rc.length}</h3><div class="chains">${a.rc.map(chainHTML).join('')}</div>`:''}
   ${a.ck.list.length?`<h3 class="sec">Cookies · ${a.ck.dropped.length?a.ck.dropped.length+' dropped':''}${a.ck.dropped.length&&a.ck.expired.length?', ':''}${a.ck.expired.length?a.ck.expired.length+' cleared':''} · ${a.ck.checked} checked</h3><div class="chains">${a.ck.list.slice(0,10).map(cookieHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Checked all ${a.ck.checked} Set-Cookie header${a.ck.checked>1?'s':''} the way Chrome does when they arrive. Cookie values are never shown. Click a request to see its headers and timing.${a.ck.list.length>10?` Showing 10 of ${a.ck.list.length}.`:''}</p>`:''}
   ${a.hz.groups.length?(()=>{const v=a.hz,r=v.items.filter(y=>y.rej).length,o=v.items.filter(y=>y.lvl==='over').length,nr=v.items.filter(y=>y.lvl==='near').length;
@@ -2368,7 +2542,7 @@ function detail(x){
   const body=e.response?.content?.text,ini=initDetail(x);
   $('#detailPanel').style.display='';
   $('#detail').innerHTML=`<div class="grid" style="grid-template-columns:1fr 1fr">
-  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}${(c=>c?` <span class="pill">cancelled</span> ${esc(cxlWhy(c))}`:'')(view?.a?.cx?.byI.get(x.i))}</dd>${(v=>v?`<dt>Network error</dt><dd><span class="mono">${esc(v.raw)}</span> · ${esc(v.d.what)} · ${esc(netWho(v,x.host))}</dd>`:'')(netInfo().byI.get(x.i))}<dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}${(v=>v?`<dt>Header size</dt><dd>${fmtB(v.tot)} of request headers${v.ck.size?` · Cookie ${fmtB(v.ck.size)} (${v.ck.list.length} cookie${v.ck.list.length===1?'':'s'})`:''} <span class="pill ${v.lvl==='near'?'warn':'bad'}">${v.rej?'rejected':v.lvl==='over'?'over limit':'near limit'}</span></dd>`:'')(hzInfo().byI.get(x.i))}${(v=>v?`<dt>Upload</dt><dd>${fmtB(v.size)} body${v.files.length?' · '+esc(v.files.slice(0,2).join(', ')):''}${v.limSrc==='range'?` · limit between ${fmtB(v.acc.size)} and ${fmtB(v.size)}`:v.lim?` · limit ${fmtB(v.lim)}${v.limSrc==='default'?' by default':''}`:''} <span class="pill ${v.kind==='rej'?'bad':'warn'}">${v.kind==='rej'?'too large':'cut off'}</span></dd>`:'')(pzInfo().byI.get(x.i))}${(L=>L.length?`<dt>Rate limit</dt><dd>${L.slice(0,3).map(({g,s})=>`<span style="display:block">${esc(rlLbl(g))}: ${Math.max(0,s.rem)}${s.lim!==null?' of '+s.lim:''} left${s.at!==null?' · resets '+esc(fmtUTC(Math.round(s.at)).slice(11)):''}${g.lvl!=='ok'?` <span class="pill ${g.lvl==='out'?'bad':'warn'}">${g.lvl==='out'?'ran out':'close'}</span>`:''}</span>`).join('')}</dd>`:'')(rlInfo().byI.get(x.i)||[])}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
+  <div><h3 class="sec">Overview</h3><dl class="kv"><dt>URL</dt><dd class="mono">${esc(x.url)}</dd><dt>Status</dt><dd>${x.status} ${esc(e.response?.statusText||'')}${(c=>c?` <span class="pill">cancelled</span> ${esc(cxlWhy(c))}`:'')(view?.a?.cx?.byI.get(x.i))}</dd>${(v=>v?`<dt>Network error</dt><dd><span class="mono">${esc(v.raw)}</span> · ${esc(v.d.what)} · ${esc(netWho(v,x.host))}</dd>`:'')(netInfo().byI.get(x.i))}${(v=>v?`<dt>SSO error</dt><dd><span class="pill ${v.sev}">${esc(v.label)}</span> ${esc(oiName(v))}${v.desc||v.msg?': '+esc(clip(v.desc||v.msg,200)):''} · route to ${esc(OI_WHO[v.who][1])}${v.az?.x===x&&v.x!==x?' · this sign-in request ended in that error':''}</dd>`:'')(oiInfo().byI.get(x.i))}<dt>Started</dt><dd>${esc(e.startedDateTime)}</dd><dt>Server IP</dt><dd>${esc(e.serverIPAddress||'—')}</dd>${(g=>g?`<dt>Deprecated</dt><dd>${(p=>p?`<span class="pill ${p[0]}">${p[1]}</span> `:'')(g.st==='past'?['bad','past sunset']:g.nowPast?['warn','sunset passed']:g.st==='soon'?['warn','sunset soon']:null)}${esc(mxCap(depShort(g)))}${g.succ?` · use ${esc(shortU(g.succ))}`:''}</dd>`:'')(depInfo().byI.get(x.i))}${ini.row}${(c=>c?`<dt>Served from</dt><dd>${esc(swWhy(c).replace(/^./,m=>m.toUpperCase()))}${c.age>=60?` · ${esc(fmtDur(c.age))} old`:''}</dd>`:'')(swInfo().byI.get(x.i))}${x.status>0?(z=>`<dt>Size</dt><dd>${fmtB(z.dec)} decoded · ${fmtB(z.wire)} on the wire · ${z.comp?esc(z.enc||'compressed'):z.kind?'<span class="pill warn">not compressed</span>':'no Content-Encoding'}</dd>`)(sizeInfo(x)):''}${(v=>v?`<dt>Header size</dt><dd>${fmtB(v.tot)} of request headers${v.ck.size?` · Cookie ${fmtB(v.ck.size)} (${v.ck.list.length} cookie${v.ck.list.length===1?'':'s'})`:''} <span class="pill ${v.lvl==='near'?'warn':'bad'}">${v.rej?'rejected':v.lvl==='over'?'over limit':'near limit'}</span></dd>`:'')(hzInfo().byI.get(x.i))}${(v=>v?`<dt>Upload</dt><dd>${fmtB(v.size)} body${v.files.length?' · '+esc(v.files.slice(0,2).join(', ')):''}${v.limSrc==='range'?` · limit between ${fmtB(v.acc.size)} and ${fmtB(v.size)}`:v.lim?` · limit ${fmtB(v.lim)}${v.limSrc==='default'?' by default':''}`:''} <span class="pill ${v.kind==='rej'?'bad':'warn'}">${v.kind==='rej'?'too large':'cut off'}</span></dd>`:'')(pzInfo().byI.get(x.i))}${(L=>L.length?`<dt>Rate limit</dt><dd>${L.slice(0,3).map(({g,s})=>`<span style="display:block">${esc(rlLbl(g))}: ${Math.max(0,s.rem)}${s.lim!==null?' of '+s.lim:''} left${s.at!==null?' · resets '+esc(fmtUTC(Math.round(s.at)).slice(11)):''}${g.lvl!=='ok'?` <span class="pill ${g.lvl==='out'?'bad':'warn'}">${g.lvl==='out'?'ran out':'close'}</span>`:''}</span>`).join('')}</dd>`:'')(rlInfo().byI.get(x.i)||[])}<dt>Request ID</dt><dd class="mono">${esc(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray')||'—')}</dd>${(rid=>(ids=>ids.length?`<dt>Trace IDs</dt><dd class="mono">${ids.map(d=>`<span style="display:block">${esc(d.name)} ${TID_ARR[d.dir]} ${esc(d.v)}</span>`).join('')}</dd>`:'')(idsOf(x).filter(d=>d.v!==rid)))(hdr(e.response?.headers,'x-request-id')||hdr(e.response?.headers,'cf-ray'))}</dl>
   <h3 class="sec">Timing · ${fmtMs(x.time)}</h3><div class="timing">${Object.keys(TCOL).map(k=>(t[k]>0?`<span title="${k} ${fmtMs(t[k])}" style="width:${t[k]/tot*100}%;background:${TCOL[k]}"></span>`:'')).join('')}</div>
   <div class="legend">${Object.keys(TCOL).filter(k=>t[k]>0).map(k=>`<span><i style="background:${TCOL[k]}"></i>${k} ${fmtMs(t[k])}</span>`).join('')}</div>
   ${ini.stack}
@@ -2537,6 +2711,7 @@ function summary(){
   if(a.cs.groups.length){L.push('','**Content-Security-Policy**');a.cs.groups.slice(0,8).forEach(g=>L.push(`- ${g.mode==='enforce'?'Blocked by':'Report-Only would block, by'} \`${g.used}\`${cspFall(g.vs[0])}: ${g.vs.slice(0,5).map(v=>'`'+(v.x.status||'ERR')+' '+v.x.method+' '+U(v.x)+'`').join(', ')}${g.vs.length>5?' and '+(g.vs.length-5)+' more':''}. Fix: \`${clip(g.fix,400)}\``));if(a.cs.groups.length>8)L.push(`- …and ${a.cs.groups.length-8} more`)}
   if(a.dp.groups.length){const SU=u=>red?shortU(u):u;L.push('','**Deprecated or sunset APIs**');a.dp.groups.slice(0,8).forEach(g=>L.push(`- \`${g.method} ${g.ep}\`${g.xs.length>1?' ×'+g.xs.length:''} (${[...new Set(g.xs.map(x=>x.status||'ERR'))].join('/')}): ${depShort(g)}${g.dep&&g.warn.length?'. Warning: "'+clip(g.warn[0],160)+'"':''}${g.succ?'. Use instead: `'+SU(g.succ)+'`':''}${g.doc?'. Notice: `'+SU(g.doc)+'`':''}`));if(a.dp.groups.length>8)L.push(`- …and ${a.dp.groups.length-8} more`)}
   if(a.jw.bad.length){L.push('','**Expired or expiring tokens (JWT)**');a.jw.bad.slice(0,8).forEach(u=>{const k=u.k;L.push(`- \`${u.x.status||'ERR'} ${u.x.method} ${U(u.x)}\` at ${u.x.e.startedDateTime}: ${jwtState(u)}. Issuer ${k.iss||'none'}, audience ${k.aud||'none'}${k.exp!==null?', exp '+fmtUTC(k.exp):''}${u.st==='expired'?(k.stale?'. A newer token was already in use':k.fresh?'. Refreshed '+fmtDur(k.fresh.sec-u.sec)+' later':'. Never refreshed in this HAR'):''}`)});if(a.jw.bad.length>8)L.push(`- …and ${a.jw.bad.length-8} more`)}
+  if(a.oi.items.length){L.push('','**SSO / OAuth sign-in errors**');a.oi.items.slice(0,8).forEach(it=>L.push(`- ${oiName(it)}: \`${it.label}\`${it.desc||it.msg?' "'+clip(it.desc||it.msg,200)+'"':''} at ${it.x.e.startedDateTime}, ${oiWhere(it)}. ${it.mean}${it.cid?' Sent client_id `'+it.cid+'`':''}${it.ruri?', redirect_uri `'+(red?it.ruri.split('?')[0]:it.ruri)+'`':''}${it.scope?', scope `'+it.scope+'`':''}${it.kind==='saml'&&it.dest?' Destination `'+it.dest+'`'+(it.inResp?', InResponseTo `'+it.inResp+'`':''):''}. Route to: ${OI_WHO[it.who][1]}. Fix: ${it.fix}`));if(a.oi.items.length>8)L.push(`- …and ${a.oi.items.length-8} more`)}
   const lvG=a.lv.groups.filter(g=>g.fails.length||g.flap);
   if(lvG.length){L.push('','**WebSocket and SSE connections**');lvG.slice(0,5).forEach(g=>{const f=g.fails[0];L.push(`- \`${g.kind==='ws'?'WebSocket':'SSE'} ${red?g.ep:g.cs[0].x.url}\`: ${g.n} connection${g.n>1?'s':''}${f?`, ${g.fails.length} failed (${liveWhy(f).s}) at ${f.x.e.startedDateTime}`:''}${g.flap?`, reconnected ${g.n-1} times in ${fmtMs(g.span)}${g.med!==null?', open ~'+fmtMs(g.med)+' each':''}${g.dropped?', '+g.dropped+(g.kind==='ws'?' cut with no close frame':' ended and reopened'):''}`:''}`)});if(lvG.length>5)L.push(`- …and ${lvG.length-5} more`)}
   if(a.rp.length){L.push('','**Repeated requests**');a.rp.slice(0,5).forEach(g=>L.push(`- \`${g.method} ${red?repShort(g):g.key}\` ×${g.n} in ${repSpan(g)} (${g.statuses.map(([s,c])=>(s||'ERR')+(c>1?' ×'+c:'')).join(', ')}): ${REP_LBL[g.kind]}`));if(a.rp.length>5)L.push(`- …and ${a.rp.length-5} more`)}
@@ -2553,7 +2728,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap,omap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0&&isCxl(x))r.push('Cancelled by the page (net::ERR_ABORTED): '+cxlWhy(cxlInfo().byI.get(x.i),true));
@@ -2571,6 +2746,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,b
   const zq=zmap?.get(x.i);if(zq)r.push(hzShort(zq));
   const uq=umap?.get(x.i);if(uq)r.push(pzShort(uq));
   const rq=rmap?.get(x.i);if(rq)r.push(rlShort(rq));
+  const oq=omap?.get(x.i);if(oq&&(oq.x===x||oq.cb===x))r.push(oiShort(oq));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
 }
@@ -2579,12 +2755,12 @@ function issuesCSV(){
   a.cf.forEach(c=>{cmap.set(c.i,{pre:c});if(c.blocked!==null)cmap.set(c.blocked,{by:c})});
   const hmap=new Map();a.hid.forEach(h=>hmap.set(h.x.i,[...(hmap.get(h.x.i)||[]),h]));
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
-  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI,bmap=a.bh.byI,zmap=a.hz.byI,umap=a.pz.byI,rmap=new Map();
+  const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI,bmap=a.bh.byI,zmap=a.hz.byI,umap=a.pz.byI,rmap=new Map(),omap=a.oi.byI;
   [...a.rl.out,...a.rl.near].forEach(g=>{if(!rmap.has(g.minS.x.i))rmap.set(g.minS.x.i,g)});
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs,...a.hz.xs,...a.pz.xs,...[...rmap.values()].map(g=>g.minS.x)])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs,...a.hz.xs,...a.pz.xs,...[...rmap.values()].map(g=>g.minS.x),...a.oi.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap,omap),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -3054,11 +3230,25 @@ function makeSample(){
     ini(mk('POST',IMP_URL,202,'application/json',48,{wait:212,recv:1},{rt:'fetch',gap:2400,reqH:{...impH,'content-length':'3251877'},resH:{'access-control-allow-origin':'https://app.acmecloud.io',vary:'Origin','x-request-id':'req_7Hc2V1kMa'},post:IMP('contacts-q3.csv'),postMime:impH['content-type'],body:'{"id":"imp_5521","status":"queued","rows":18342}'}),api('importContacts',2810,'ImportDialog',3240)),
     ini(mk('POST',IMP_URL,413,'text/html',NGX413.length,{wait:4,recv:1},{rt:'fetch',gap:1900,reqH:{...impH,'content-length':'13212058'},resH:{server:'nginx'},post:IMP('contacts-full-export.csv'),postMime:impH['content-type'],body:NGX413}),api('importContacts',2810,'ImportDialog',3240)),
     ini(mk('POST','https://app.acmecloud.io/api/support/tickets/48213/attachments',0,'',0,{wait:9420,recv:-1},{rt:'fetch',gap:2600,ip:'',err:'net::ERR_CONNECTION_RESET',reqH:{accept:'application/json','content-type':'multipart/form-data; boundary=----acmeatt','content-length':'39845962'},post:ATT,postMime:'multipart/form-data; boundary=----acmeatt'}),api('uploadAttachment',3020,'TicketComposer',3388)));
+  // Later the customer tries the new "Sign in with Okta" button that Northwind's admin switched on this week. The admin
+  // enforced SSO but never assigned Dana to the Acme Cloud app in Okta, so Okta sends her straight back with access_denied.
+  // The callback forwards her to the login page, which loads fine: every status in the flow is 2xx or 3xx.
+  // Then she opens the weekly-usage dashboard in Chartwell, which signs in with SAML from Acme's own IdP. Chartwell asks for
+  // an emailAddress NameID, but Acme's IdP connection for Chartwell is set to persistent IDs, so the IdP posts back a
+  // Requester / InvalidNameIDPolicy status, and Chartwell answers with its own error page and a 200.
+  const OKS='st_Q7mR2vXk',OKCB='https://app.acmecloud.io/sso/okta/callback',OKERR=OKCB+'?state='+OKS+'&error=access_denied&error_description=User+is+not+assigned+to+the+client+application.';
+  const CWERR='<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign-in failed · Chartwell</title></head><body><main><h1>We couldn\'t sign you in</h1><p>Your identity provider returned an error. Ask your administrator to check the SAML connection for Chartwell.</p><p>Reference: cw_sso_7f3a91</p></main></body></html>';
+  const samlX=`<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_r8c1f0a7e2b94d3a6" Version="2.0" IssueInstant="${new Date(base+off+7600-CLK).toISOString().replace(/\.\d+Z$/,'Z')}" Destination="https://app.chartwell.io/saml/acs" InResponseTo="_cw4e9b2a61d07c5f88"><saml:Issuer>https://sso.acmecloud.io/saml/idp</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Requester"><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:InvalidNameIDPolicy"/></samlp:StatusCode><samlp:StatusMessage>NameID format urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress is not configured for service provider https://app.chartwell.io/saml/metadata</samlp:StatusMessage></samlp:Status></samlp:Response>`;
+  E.push(
+    mk('GET','https://northwind.okta.com/oauth2/v1/authorize?client_id=0oa8f2northwind&redirect_uri='+encodeURIComponent(OKCB)+'&response_type=code&scope=openid%20email%20profile&state='+OKS+'&nonce=n_4Lp8Ws1c&code_challenge=Xk2fQ9vL0mR7tY3wP8sA1dZ6cB4nH5jE0gU2iO7aKqM&code_challenge_method=S256',302,'text/html',0,{wait:184,recv:1},{rt:'document',st:'Found',gap:3100,dns:24,conn:31,ssl:46,ip:'52.35.110.84',loc:OKERR}),
+    mk('GET',OKERR,302,'text/html',0,{wait:41,recv:1},{rt:'document',st:'Found',gap:240,loc:'/login?sso=failed&reason=access_denied',reqH:{referer:'https://northwind.okta.com/'}}),
+    mk('GET','https://app.acmecloud.io/login?sso=failed&reason=access_denied',200,'text/html',LOGIN.length,{wait:38,recv:2},{rt:'document',st:'OK',gap:60,enc:'br',wire:470,body:LOGIN}),
+    mk('POST','https://app.chartwell.io/saml/acs',200,'text/html',CWERR.length,{wait:96,recv:1},{rt:'document',st:'OK',gap:4200,dns:19,conn:23,ssl:35,ip:'34.120.177.20',reqH:{'content-type':'application/x-www-form-urlencoded',origin:'https://sso.acmecloud.io',referer:'https://sso.acmecloud.io/'},post:'SAMLResponse='+encodeURIComponent(btoa(samlX))+'&RelayState=%2Fdashboards%2Fweekly-usage',postMime:'application/x-www-form-urlencoded',body:CWERR}));
   return JSON.stringify({log:{version:'1.2',creator:{name:'WebInspector',version:'537.36'},pages:[{startedDateTime:new Date(base).toISOString(),id:'page_1',title:'https://app.acmecloud.io/dashboard',pageTimings:{onContentLoad:1240,onLoad:2310}}],entries:E}},null,2);
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;oiMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
