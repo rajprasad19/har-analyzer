@@ -163,6 +163,8 @@ tr.rp.sel td{background:#10201e}tr.rp.sel td:first-child{box-shadow:inset 2px 0 
 .hz .ckz li .pill{min-width:62px;text-align:center}.hz .ckz .mono{font-weight:600;overflow-wrap:anywhere}.hz .ckz small{color:var(--dim)}
 @media (max-width:600px){.hz .hop .u small{display:none}.hz .ckz li .pill{min-width:54px}}
 .pz>b{overflow-wrap:anywhere}.pz>b .pill{vertical-align:1px;margin-left:4px}.pz .hop .at{flex:none;color:var(--dim);font:12px var(--mono)}
+.cty>b{overflow-wrap:anywhere}.cty .probs .mono{overflow-wrap:anywhere}
+@media (max-width:600px){.cty .probs li.w{flex-wrap:wrap;gap:4px 8px}.cty .probs li.w>span:last-child{flex-basis:100%}}
 .pzm{position:relative;height:8px;border-radius:4px;background:var(--line);margin:4px 0 3px}.pzm .b{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--info)}.pzm i{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text)}
 .pzl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:11.5px var(--mono);color:var(--dim);margin-bottom:8px}
 @media (max-width:600px){.pz .hop .u small{display:none}.pzl .mid{display:none}}
@@ -295,7 +297,7 @@ ol.stk li.as{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter
 
 <script>
 const $=s=>document.querySelector(s);
-let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null,netMemo=null,hzMemo=null,pzMemo=null,rlMemo=null,oiMemo=null,gwMemo=null;
+let entries=[],filter='all',selected=-1,query='',hostF=null,view=null,hidCache=null,repF=null,repCache=null,repOf=new Map(),cacheMemo=null,cookieMemo=null,setupMemo=null,harInfo=null,envMemo=null,jwtMemo=null,liveMemo=null,harDoc=null,sanMemo=null,swMemo=null,srcName='',initMemo=null,mixMemo=null,depMemo=null,skewMemo=null,cspMemo=null,hjMemo=null,cxlMemo=null,mtMemo=null,bhMemo=null,netMemo=null,hzMemo=null,pzMemo=null,rlMemo=null,oiMemo=null,gwMemo=null,ctyMemo=null;
 let base=null,cmpMemo=null,cmpAll=false;
 const TCOL={blocked:'#5f6774',dns:'#a371f7',connect:'#f0883e',ssl:'#db61a2',send:'#58a6ff',wait:'#2dd4bf',receive:'#3fb950'};
 
@@ -327,7 +329,7 @@ function load(text){
   const lg=j.log,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   harInfo={creator:obj(lg.creator),browser:obj(lg.browser),version:typeof lg.version==='string'?lg.version:'',pages:Array.isArray(lg.pages)?lg.pages.filter(p=>p&&typeof p==='object'):[]};
   if(base?.sample)base=null;cmpMemo=null;cmpAll=false;
-  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;oiMemo=null;gwMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
+  harDoc=j;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;oiMemo=null;gwMemo=null;ctyMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;envMemo=null;jwtMemo=null;liveMemo=null;repF=null;selected=-1;query='';hostF=null;$('#detailPanel').style.display='none';render();$('#copy').disabled=false;$('#csv').disabled=false;$('#san').disabled=false;
 }
 function showErr(m){$('#out').innerHTML='<div class="finding bad"><div><b>Couldn\'t read that</b><span>'+esc(m)+'</span></div></div>';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true}
 
@@ -364,6 +366,7 @@ function analyze(){
   if(loops.length){const c=loops[0];F.push(['bad',`${loops.length} redirect loop${loops.length>1?'s':''}`,`${shortU(c.loop)} redirected back to itself after ${c.loopAt} hop${c.loopAt>1?'s':''}, so the page never loads. Usually the login session isn't sticking (a cookie rejected for its domain or SameSite, or blocked third-party cookies) or two rules bounce between each other (http ↔ https, www ↔ bare domain, trailing slash). The chain is shown below.`])}
   const hz=hzInfo(),hzF=hz.groups.length?hzFinding(hz):null;if(hzF&&hzF[0]==='bad')F.push(hzF);
   const pzF=pz.items.length?pzFinding(pz):null;if(pzF&&pzF[0]==='bad')F.push(pzF);
+  const ct=ctyInfo();if(ct.items.length)F.push(ctyFinding(ct));
   const ck=cookieIssues(),cd=ck.dropped;
   if(cd.length){const c=cd[0],inLoop=cd.filter(y=>y.after?.kind==='loop').length,a4=cd.find(y=>y.after?.kind==='401');
     F.push(['bad',`${cd.length} cookie${cd.length>1?'s':''} the browser will drop`,`First: ${ckName(c)} from ${c.x.method} ${shortU(c.x.url)}: ${c.probs.map(p=>p.short).join('; ')}. A dropped cookie is never stored, so the next request goes out without it.${c.after?.kind==='loop'?` It was set inside the redirect loop, which is why the login never sticks and the customer gets bounced straight back.${inLoop>1?` ${inLoop-1} more ${inLoop>2?'were':'was'} too.`:''}`:inLoop?` ${inLoop} of them ${inLoop>1?'were':'was'} set inside the redirect loop, which is why the login never sticks.`:''}${c.after?.kind==='401'?` The next call to ${shortU(entries[c.after.k].url)} got a 401 because it went out without it.`:a4?` A 401 on ${shortU(entries[a4.after.k].url)} followed ${ckName(a4)}.`:''} The fix is on the server that sends the Set-Cookie header, not in the customer's browser. Each one is listed under Cookies with the exact reason.`])}
@@ -434,7 +437,7 @@ function analyze(){
   if(cx.items.length)F.push(cxlFinding(cx));
   const cm=cmpInfo();if(cm)F.unshift(cmpFinding(cm));
   if(!F.length)F.push(['ok','No obvious network problems','Every request succeeded and nothing crossed the slow threshold. If the bug persists, check the console and the response bodies.']);
-  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh,ne,hz,pz,rl:rlI,oi,gw};A.tr=traceRows(A);return A;
+  const A={F,fail,cx,slowL,s4,s5,s0,rc,cors,cf,sz,hid,rp,ch,ck,su,jw,lv,sw,cm,ii,mx,dp,sk,cs,hj,mt,bh,ne,hz,pz,rl:rlI,oi,gw,ct};A.tr=traceRows(A);return A;
 }
 
 // Repeated requests: grouped by method, URL and request body, ignoring cache-busting query params (_=, cb=, ts=, nonce=,
@@ -2040,6 +2043,128 @@ function gwHTML(v){
   <ol class="hops">${hop}</ol></div>`;
 }
 
+// Content-Type mismatches: a body the server couldn't read because of the header it was sent with. Each request body is
+// sniffed (JSON, form-encoded, multipart, XML, plain text) and compared with the Content-Type it went out with (the request
+// header, else the HAR's postData.mimeType): JSON sent as text/plain (what fetch() does with a string body when the code
+// sets no header) or as form-encoded, a form post labelled JSON, a multipart upload whose Content-Type has no boundary or
+// the wrong one (set by hand, which replaces the header the browser writes), a body with no Content-Type at all,
+// "[object Object]", and JSON that doesn't parse. Only requests that failed are listed: every 415, any 400, 422 or 500 with
+// a mismatch, and any other 4xx whose error points at reading the body. What the server expected comes from Accept-Post /
+// Accept-Patch, then a media type its error names, then the body's own shape. A mismatched request the server accepted is
+// left alone: JSON sent as text/plain is sometimes deliberate, to skip a CORS preflight.
+const CTY_PARSE=/unexpected (token|end of (json|input|data)|character|eof)|(not|isn't|is not) valid json|invalid json|json (parse|decode|syntax)|malformed (json|request|body|payload|input)|(could ?n[o']t|unable to|failed to|cannot|can't) (parse|read|deserialize|decode)|parse ?error|syntaxerror|entity\.parse\.failed|unsupported media type|content[- ]type|boundary|multipart|httpmessagenotreadable|json_invalid|request body (is )?(empty|missing)|(expected|requires?|must be) (a )?(json|application\/)/i;
+const CTY_SKIP=new Set([401,403,404,407,408,413,414,429,431]);
+const CTY_K={json:'JSON',form:'form-encoded',multipart:'multipart form data',xml:'XML',text:'plain text',badjson:'broken JSON',objstr:'"[object Object]"',binary:'binary',empty:'empty'};
+const CTY_TYPE={json:'application/json',form:'application/x-www-form-urlencoded',multipart:'multipart/form-data',xml:'application/xml'};
+const CTY_L={jsontext:'JSON sent as text/plain',jsonform:'JSON sent as form',formjson:'form sent as JSON',nobound:'no multipart boundary',badbound:'wrong multipart boundary',unmulti:'multipart mislabelled',none:'no Content-Type',label:'wrong Content-Type',objstr:'[object Object] body',badjson:'invalid JSON body',server:'type not accepted',parse:'body not readable'};
+const CTY_HDR=new Set(['jsontext','jsonform','formjson','nobound','badbound','unmulti','none','label','server']);
+function ctyKind(ct){const c=String(ct||'').toLowerCase().split(';')[0].trim();if(!c)return 'none';if(c.startsWith('multipart/'))return 'multipart';
+  if(c==='application/x-www-form-urlencoded')return 'form';if(/[\/+]json$/.test(c))return 'json';if(/[\/+]xml$/.test(c))return 'xml';if(c==='text/plain')return 'text';return 'other'}
+function ctySniff(text,params,dk){
+  if(!text)return {k:params.length?(dk==='multipart'?'multipart':'form'):'empty'};
+  const t=text.replace(/^\uFEFF/,'').trimStart(),mb=t.match(/^--([^\r\n]{1,200})\r?\n\s*content-disposition:/i);
+  if(mb)return {k:'multipart',bd:mb[1].trim()};
+  if(/^\[object [A-Za-z]+\]$/.test(t.trim()))return {k:'objstr'};
+  if(/^[{\[]/.test(t)||dk==='json'){try{JSON.parse(t);return {k:'json'}}catch(err){if(/^[{\[]/.test(t)||!/^[\w.~%+\-\[\]]+=/.test(t))return {k:'badjson',err:String(err.message||err)}}}
+  if(/^</.test(t))return {k:'xml'};
+  if(/^[\w.~%+\-\[\]]+=[^&\s]*(&[\w.~%+\-\[\]]+=[^&\s]*)*&?$/.test(t.trim()))return {k:'form'};
+  if(/[\x00-\x08\x0e-\x1f]/.test(t.slice(0,4000)))return {k:'binary'};
+  return {k:'text'}}
+function ctyBound(ct){const m=String(ct||'').match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);return m?m[1]||m[2]:''}
+function ctyProb(dk,ct,b){
+  const db=ctyBound(ct);
+  if(dk==='multipart'&&!db)return 'nobound';
+  if(dk==='multipart'&&b.k==='multipart'&&b.bd&&b.bd!==db)return 'badbound';
+  if(b.k==='objstr')return 'objstr';
+  if(b.k==='badjson')return 'badjson';
+  if(b.k==='empty'||b.k===dk)return '';
+  if(b.k==='multipart')return 'unmulti';
+  if(dk==='none')return b.k==='binary'?'':'none';
+  if(b.k==='json')return dk==='text'?'jsontext':dk==='form'?'jsonform':'label';
+  if(b.k==='form')return dk==='json'?'formjson':'label';
+  if(b.k==='xml')return dk==='json'||dk==='form'?'label':'';
+  if(b.k==='binary')return dk==='json'||dk==='form'?'label':'';
+  return ''}
+function ctyFrame(x){const fs=initFrames(x.e._initiator),f=fs.find(f=>f.fn&&!/^((api)?fetch|(send)?request|send|ajax|xhr\w*)$/i.test(f.fn))||fs[0];return f?(f.fn||'(anonymous)')+' in '+initLoc(f):''}
+function ctyInfo(){
+  if(ctyMemo)return ctyMemo;
+  const pz=pzInfo(),items=[];
+  entries.forEach(x=>{const s=x.status;if(s<400||s>500||(s!==415&&CTY_SKIP.has(s))||isPreflight(x)||hzRej(x)||pz.byI.get(x.i)?.kind==='rej')return;
+    const rq=x.e.request||{},pd=rq.postData&&typeof rq.postData==='object'?rq.postData:null;
+    const text=typeof pd?.text==='string'?pd.text:'',params=Array.isArray(pd?.params)?pd.params.filter(p=>p&&typeof p==='object'):[];
+    const ct=(hdr(rq.headers,'content-type')||String(pd?.mimeType||'')).trim(),base=ct.split(';')[0].trim().toLowerCase(),dk=ctyKind(ct),b=ctySniff(text,params,dk);
+    const hasBody=!!text||params.length>0||+rq.bodySize>0;
+    let prob=hasBody||dk==='multipart'?ctyProb(dk,ct,b):'';
+    const raw=String(bodyOf(x)).slice(0,20000),js=jsonBody(x),obj=js&&typeof js==='object',said=obj?(()=>{try{return JSON.stringify(js).slice(0,4000)}catch{return ''}})():hjDecode(raw).slice(0,4000);
+    const parse=CTY_PARSE.test(String(x.e.response?.statusText||'')+' '+said);
+    if(!(s===415||(prob&&(s===400||s===422||s===500))||(parse&&s!==500&&(hasBody||dk!=='none'))))return;
+    if(!prob)prob=s===415?'server':'parse';
+    const rh=x.e.response?.headers,ok=v=>/^[a-z]+\/[a-z0-9.+\-]*[a-z0-9]$/.test(v)&&v!==base;
+    const acc=[['Accept-Post',hdr(rh,'accept-post')],['Accept-Patch',hdr(rh,'accept-patch')],['Accept',s===415?hdr(rh,'accept'):'']].flatMap(([n,v])=>v.split(',').map(t=>[n,t.split(';')[0].trim().toLowerCase()])).filter(([,t])=>ok(t));
+    const named=[...said.matchAll(/\b(?:application|text|multipart)\/[a-z0-9.+\-]*[a-z0-9]/gi)].map(m=>m[0].toLowerCase()).filter(ok);
+    let exp='',src='';
+    if(acc.length){exp=acc[0][1];src=acc[0][0]}
+    else if(named.length&&prob!=='badjson'&&prob!=='objstr'){exp=named[0];src='message'}
+    else if(prob==='nobound'||prob==='badbound'||prob==='unmulti'){exp='multipart/form-data; boundary='+(b.bd||'…');src='body'}
+    else if(CTY_HDR.has(prob)&&prob!=='server'&&CTY_TYPE[b.k]){exp=CTY_TYPE[b.k];src='body'}
+    const org=hdr(rq.headers,'origin').trim(),sfs=hdr(rq.headers,'sec-fetch-site').toLowerCase(),xo=(()=>{try{return !!org&&org!=='null'&&new URL(x.url).origin!==org}catch{return false}})()||sfs==='cross-site'||sfs==='same-site';
+    items.push({x,ct,base,dk,b,db:ctyBound(ct),prob,parse,msg:clip(obj?errMsg(js):hjDecode(raw),200),exp,src,xo,where:ctyFrame(x),size:text?bytesOf(text):+rq.bodySize>0?+rq.bodySize:0})});
+  items.sort((p,q)=>p.x.start-q.x.start||p.x.i-q.x.i);
+  return ctyMemo={items,xs:items.map(v=>v.x),byI:new Map(items.map(v=>[v.x.i,v]))};
+}
+function ctySent(v){return v.ct?v.ct:'no Content-Type'}
+function ctyBody(v){return CTY_K[v.b.k]||'a body'}
+// The plain-English reason this body couldn't be read.
+function ctyWhy(v){
+  const x=v.x,silent=(x.status===400||x.status===422)&&!v.parse,S=v.base||'nothing';
+  const sil=silent?` That makes this a silent ${x.status}: ${v.msg?`"${clip(v.msg,120)}" is`:'the error is'} about data the customer did send.`:'';
+  switch(v.prob){
+    case 'jsontext':return `The body is JSON, but it went out as ${ctySent(v)}. That's what fetch() does with a string body when the code doesn't set Content-Type, and JSON body parsers (Express's express.json(), Spring, ASP.NET Core, Rails) skip anything that isn't application/json, so the app saw an empty body.`+sil;
+    case 'jsonform':return `The body is JSON, but it was labelled application/x-www-form-urlencoded (jQuery's $.ajax default, and what some HTTP clients fall back to), so the server read the whole JSON string as one form field name and none of the fields arrived.`+sil;
+    case 'formjson':return `The body is form-encoded (name=value&…), but it was labelled ${S}, so the server's JSON parser failed on the first character, before the app saw it.`;
+    case 'nobound':return `It was sent as ${ctySent(v)} with no boundary, so the server can't tell where one part ends and the next begins. That happens when the code sets Content-Type: multipart/form-data by hand on a FormData body, which replaces the header the browser would have written with the boundary in it.`;
+    case 'badbound':return `The Content-Type names the boundary "${clip(v.db,60)}", but the body is split on "${clip(v.b.bd,60)}", so the server finds no parts at all. A Content-Type written by hand next to a FormData body is the usual cause.`;
+    case 'unmulti':return `The body is multipart form data, but it was labelled ${S}, so the server didn't split it into fields and files.`+sil;
+    case 'none':return `It has a ${ctyBody(v)} body but no Content-Type at all, so most servers don't try to parse it and the app sees an empty body.`+sil;
+    case 'label':return `The body is ${ctyBody(v)}, but it was labelled ${S}, so the server tried to read it as the wrong format.`+sil;
+    case 'objstr':return `The body is literally "[object Object]": the code passed a JavaScript object as the body without JSON.stringify(), so the browser sent its string form and none of the data.`;
+    case 'badjson':return `It was labelled ${S}, but the body isn't valid JSON${v.b.err?` (${clip(v.b.err,100)})`:''}, so the parser rejected it before the app saw it. JSON built by string concatenation, an unescaped quote or a trailing comma is the usual cause.`;
+    case 'server':return `The label and the body agree (${v.b.k==='empty'?'no body':ctyBody(v)} sent as ${S}), but this endpoint doesn't accept ${S}${v.exp?`: it wants ${v.exp}`:''}.${/json$/.test(v.exp)&&/json$/.test(v.base)?' Some APIs want a specific JSON type, like application/merge-patch+json for a PATCH or application/vnd.api+json, and turn plain application/json away.':''}`;
+    default:return `The server's error points at reading the body, but the ${ctyBody(v)} body and its ${v.ct?v.base:'missing'} Content-Type look consistent, so compare the payload with what the endpoint's docs expect.`}
+}
+function ctyFix(v){
+  const by=v.src==='body'?'':v.src==='message'?' (the error names it)':v.src?` (the response's ${v.src} header lists it)`:'';
+  switch(v.prob){
+    case 'jsontext':return `Set Content-Type: application/json on this request (headers: {'Content-Type': 'application/json'} in fetch).`+(v.xo?' It\'s a cross-origin call, so the browser will then send a CORS preflight first, and the API has to allow content-type in Access-Control-Allow-Headers.':'');
+    case 'jsonform':return 'Send it with Content-Type: application/json (contentType: \'application/json\' in $.ajax), or send real form fields with a URLSearchParams body.';
+    case 'formjson':return 'Either send JSON.stringify(data) with application/json, or keep the form body and label it application/x-www-form-urlencoded (a URLSearchParams body sets that automatically).';
+    case 'nobound':case 'badbound':case 'unmulti':return 'Delete the hand-written Content-Type header and pass the FormData as the body: fetch, XHR and axios then write multipart/form-data with the right boundary themselves.';
+    case 'none':case 'label':return v.exp?`Send Content-Type: ${v.exp}${by}.`:'Send the Content-Type that matches the body.';
+    case 'objstr':return 'Wrap the body in JSON.stringify() and send Content-Type: application/json.';
+    case 'badjson':return 'Build the body with JSON.stringify() instead of by hand. The request payload in the request detail shows where it breaks.';
+    case 'server':return v.exp?`Send Content-Type: ${v.exp}${by}.`:'The response doesn\'t say which type it wants: check the endpoint\'s docs for the Content-Type it accepts.';
+    default:return 'Open the request payload in the request detail and compare it with what the endpoint expects.'}
+}
+function ctyWho(v){return CTY_HDR.has(v.prob)?`It's one header in the code that sends the request${v.where?' ('+v.where+')':''}, not a broken endpoint.`:v.prob==='parse'?'':`It's the code that builds the body${v.where?' ('+v.where+')':''}, not a broken endpoint.`}
+function ctyShort(v){return `${v.prob==='parse'?'Body not readable':'Content-Type mismatch'} (${CTY_L[v.prob]}): sent as ${ctySent(v)}${v.b.k!=='empty'&&CTY_K[v.b.k]?', body is '+CTY_K[v.b.k]:''}${v.exp?'; server expects '+v.exp:''}`}
+function ctyFinding(c){
+  const I=c.items,n=I.length,v=I[0],x=v.x,hd=I.every(y=>CTY_HDR.has(y.prob));
+  return ['bad',`${n} request${n>1?'s':''} rejected for ${hd?'the wrong Content-Type':'how the body was sent'}`,`First: ${x.method} ${shortU(x.url)} got ${x.status}${v.msg?` ("${clip(v.msg,120)}")`:''}. ${ctyWhy(v)} ${ctyFix(v)} ${ctyWho(v)}${n>1?` ${n-1} more: ${I.slice(1,3).map(y=>y.x.status+' on '+y.x.method+' '+shortU(y.x.url)+', '+CTY_L[y.prob]).join('; ')}${n>3?'…':''}.`:''} Each one, with what was sent and what the server expected, is under Content-Type.`.replace(/ +/g,' ')];
+}
+function ctyHTML(v){
+  const x=v.x,src=v.src==='body'?'from the body\'s shape':v.src==='message'?'named in the error':v.src?'from the '+v.src+' header':'';
+  const why=`Sent as ${ctySent(v)}${v.b.k!=='empty'?', body is '+ctyBody(v):', no body captured'}${v.exp?', server wants '+v.exp:''}.`;
+  const probs=[['bad','sent',`<span class="mono">${esc(ctySent(v))}</span>`],
+    ['info','body',`${esc(v.b.k==='empty'?(v.size?'not saved in the HAR ('+fmtB(v.size)+')':'none'):ctyBody(v))}${v.b.bd?` <small>boundary <span class="mono">${esc(clip(v.b.bd,60))}</span></small>`:''}${v.size&&v.b.k!=='empty'?` <small>${esc(fmtB(v.size))}</small>`:''}`]];
+  if(v.exp)probs.push(['ok','expected',`<span class="mono">${esc(v.exp)}</span>${src?` <small>${esc(src)}</small>`:''}`]);
+  if(v.msg)probs.push(['','server said',esc(v.msg)]);
+  probs.push(['warn',CTY_L[v.prob],esc(ctyWhy(v)),1],['info','fix',esc(ctyFix(v)+(ctyWho(v)?' '+ctyWho(v):'')),1]);
+  const hop=`<li class="hop" data-i="${x.i}" tabindex="0" title="${esc(x.url)}"><span class="arr">•</span><span class="pill bad">${x.status}</span><span class="u"><b class="mono" style="font-weight:600">${esc(x.method)}</b> <small>${esc(x.host)}</small> ${esc(x.path.split('?')[0])}</span><span class="at">${esc(fmtMs(x.time))}</span></li>`;
+  return `<div class="chain bad cty"><b>${esc(x.method)} ${esc(shortU(x.url))} <span class="pill bad">${esc(String(x.status))} ${esc(clip(x.e.response?.statusText,40))}</span></b><span class="why">${esc(why)}</span>
+  <ul class="probs">${probs.map(([c,l,t,w])=>`<li${w?' class="w"':''}><span class="pill ${c}">${esc(l)}</span><span>${t}</span></li>`).join('')}</ul>
+  <ol class="hops">${hop}</ol></div>`;
+}
+
 // Rate limits: most APIs say how much of the client's quota is left on every response, long before they start answering
 // 429. Read from X-RateLimit-* and X-Rate-Limit-* (limit, remaining, reset, used; per-resource suffixes like OpenAI's
 // -requests and -tokens become separate buckets), the IETF draft's RateLimit-Limit/-Remaining/-Reset, its newer RateLimit
@@ -2596,6 +2721,8 @@ function render(){
     return `<h3 class="sec">Request header size · ${[r?r+' rejected':'',o?o+' over the limit':'',nr?nr+' near it':''].filter(Boolean).join(', ')}</h3><div class="chains">${v.groups.slice(0,8).map(hzHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every request's headers measured against the common server limits: 8 KB for one header in nginx and Apache (which answer 400 "Request Header Or Cookie Too Large" or 431), 8 KB for all headers in Tomcat and 16 KB in Node.js. Grouped by host, since a host gets the same cookies on every request. Cookies are listed by name and size only, with the host whose Set-Cookie created them. A cookie scoped to the parent domain goes to every subdomain, so one bloated cookie can break a host that never uses it.${v.groups.length>8?` Showing 8 of ${v.groups.length} hosts. All of them are in the CSV.`:''}</p>`})():''}
   ${a.pz.items.length?(()=>{const v=a.pz,r=v.rej.length,c=v.cut.length;
     return `<h3 class="sec">Upload size limits · ${[r?r+' rejected':'',c?c+' cut off':''].filter(Boolean).join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(pzHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every request rejected with 413 Payload Too Large (or an app's own "upload too large" error), with the body size next to the limit that likely rejected it: the one the response states, or the default of the layer that sent it (nginx, Cloudflare, AWS API Gateway or Lambda, Express, Spring, Django, ASP.NET Core, Cloud Run, Apache). The largest body the same host accepted in this capture narrows down where the limit really is. Large uploads that ended in a connection reset with no response are listed too: proxies usually answer early and close the connection while the browser is still sending, so the browser never reads the 413. File contents are never shown.${v.items.length>8?` Showing 8 of ${v.items.length}. All of them are in the CSV.`:''}</p>`})():''}
+  ${a.ct.items.length?(()=>{const v=a.ct,hd=v.items.filter(y=>CTY_HDR.has(y.prob)).length,bd=v.items.length-hd;
+    return `<h3 class="sec">Content-Type · ${[hd?hd+' sent with the wrong type':'',bd?bd+' with an unreadable body':''].filter(Boolean).join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(ctyHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every request the server turned away because of how its body was sent: each 415 Unsupported Media Type, and each 400, 422 or 500 whose body doesn't match its Content-Type (JSON sent as text/plain or form-encoded, a form post labelled JSON, a multipart upload with no boundary or the wrong one, no Content-Type at all, "[object Object]", JSON that doesn't parse) or whose error points at reading the body. What the server expected comes from its Accept-Post or Accept-Patch header, else a type its error names, else the body's own shape. Requests the server accepted anyway are left out, since JSON sent as text/plain is sometimes deliberate, to skip a CORS preflight.${v.items.length>8?` Showing the first 8 of ${v.items.length}; all of them are in the CSV.`:''}</p>`})():''}
   ${a.mx.items.length?(()=>{const v=a.mx,parts=[v.active.length?v.active.length+' active':'',v.down.length?v.down.length+' https → http':'',v.passive.length?v.passive.length+' passive':''].filter(Boolean);
     return `<h3 class="sec">Mixed content · ${parts.join(', ')}</h3><div class="chains">${v.items.slice(0,8).map(mxHTML).join('')}</div><p class="note" style="margin:-6px 0 14px">Every http:// or ws:// request made from an https page, and every https response that redirected down to http. Active content (scripts, API calls, iframes, stylesheets, fonts, sockets) is blocked outright; images, audio and video only cost the padlock. localhost counts as secure, as it does in browsers. Click a request to see its headers and timing.${v.items.length>8?` Showing 8 of ${v.items.length}.`:''}</p>`})():''}
   ${a.cs.policies?(()=>{const v=a.cs,parts=[v.enfX.length?v.enfX.length+' blocked':'',v.repX.length?v.repX.length+' report-only':''].filter(Boolean);
@@ -2833,6 +2960,7 @@ function summary(){
   if(ckL.length){L.push('','**Cookies the browser dropped or cleared**');ckL.slice(0,8).forEach(c=>L.push(`- \`${ckName(c)}\` from \`${c.x.method} ${U(c.x)}\`: ${c.probs.length?'rejected, '+c.probs.map(p=>p.short).join('; '):'arrived already expired, so it was deleted'}${c.after?(c.after.kind==='loop'?'. Set inside a redirect loop':'. Followed by 401 on `'+U(entries[c.after.k])+'`'):''}`));if(ckL.length>8)L.push(`- …and ${ckL.length-8} more`)}
   if(a.hz.groups.length){L.push('','**Oversized request headers**');a.hz.groups.slice(0,6).forEach(g=>{const v=g.lead;L.push(`- \`${g.host||'(no host)'}\`: \`${v.x.status||'ERR'} ${v.x.method} ${U(v.x)}\` at ${v.x.e.startedDateTime}: ${hzShort(v)}${g.vs.length>1?` (${g.vs.length} requests flagged on this host)`:''}${g.top.length?'. Biggest cookies: '+g.top.slice(0,3).map(c=>'`'+(c.name||'(no name)')+'` '+fmtB(c.size)+' ('+hzWho(c)+')').join(', '):''}`)});if(a.hz.groups.length>6)L.push(`- …and ${a.hz.groups.length-6} more hosts`)}
   if(a.pz.items.length){L.push('','**Uploads rejected or cut off for size**');a.pz.items.slice(0,6).forEach(v=>L.push(`- \`${v.x.status||'ERR'} ${v.x.method} ${U(v.x)}\` at ${v.x.e.startedDateTime}: ${pzShort(v)}${v.files.length&&!red?' (`'+v.files[0]+'`)':''}`));if(a.pz.items.length>6)L.push(`- …and ${a.pz.items.length-6} more`)}
+  if(a.ct.items.length){L.push('','**Rejected for the wrong Content-Type or an unreadable body**');a.ct.items.slice(0,6).forEach(v=>L.push(`- \`${v.x.status} ${v.x.method} ${U(v.x)}\` at ${v.x.e.startedDateTime}: ${ctyShort(v)}${v.msg?' (server said: "'+clip(v.msg,140)+'")':''}`));if(a.ct.items.length>6)L.push(`- …and ${a.ct.items.length-6} more`)}
   if(a.mx.items.length){const SU=u=>red?shortU(u):u;L.push('','**Mixed content (http on an https page)**');a.mx.items.slice(0,8).forEach(m=>L.push(`- ${mxCap(mxShort(m))}: \`${m.x.status||'ERR'} ${m.x.method} ${U(m.x)}\`${m.kind==='down'?' → `'+SU(m.to)+'`':''}${m.page?' on `'+SU(m.page)+'`':''}`));if(a.mx.items.length>8)L.push(`- …and ${a.mx.items.length-8} more`)}
   if(a.cs.groups.length){L.push('','**Content-Security-Policy**');a.cs.groups.slice(0,8).forEach(g=>L.push(`- ${g.mode==='enforce'?'Blocked by':'Report-Only would block, by'} \`${g.used}\`${cspFall(g.vs[0])}: ${g.vs.slice(0,5).map(v=>'`'+(v.x.status||'ERR')+' '+v.x.method+' '+U(v.x)+'`').join(', ')}${g.vs.length>5?' and '+(g.vs.length-5)+' more':''}. Fix: \`${clip(g.fix,400)}\``));if(a.cs.groups.length>8)L.push(`- …and ${a.cs.groups.length-8} more`)}
   if(a.dp.groups.length){const SU=u=>red?shortU(u):u;L.push('','**Deprecated or sunset APIs**');a.dp.groups.slice(0,8).forEach(g=>L.push(`- \`${g.method} ${g.ep}\`${g.xs.length>1?' ×'+g.xs.length:''} (${[...new Set(g.xs.map(x=>x.status||'ERR'))].join('/')}): ${depShort(g)}${g.dep&&g.warn.length?'. Warning: "'+clip(g.warn[0],160)+'"':''}${g.succ?'. Use instead: `'+SU(g.succ)+'`':''}${g.doc?'. Notice: `'+SU(g.doc)+'`':''}`));if(a.dp.groups.length>8)L.push(`- …and ${a.dp.groups.length-8} more`)}
@@ -2854,7 +2982,7 @@ function summary(){
 // CSV of every failed or slow request, in the order they happened, for attaching to a ticket.
 // Cells that a spreadsheet would read as a formula (=, +, -, @, tab, CR) get a leading ' so a crafted HAR can't run one.
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap,omap,gmap){
+function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap,omap,gmap,ymap){
   const s=x.status,r=[],pf=cmap?.get(x.i);
   if(pf?.pre)r.push((s===0?'No response (status 0); ':'')+'CORS preflight failed: '+pf.pre.probs.map(p=>p.short).join('; '));
   else if(s===0&&isCxl(x))r.push('Cancelled by the page (net::ERR_ABORTED): '+cxlWhy(cxlInfo().byI.get(x.i),true));
@@ -2873,6 +3001,7 @@ function findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,b
   const uq=umap?.get(x.i);if(uq)r.push(pzShort(uq));
   const rq=rmap?.get(x.i);if(rq)r.push(rlShort(rq));
   const gq=gmap?.get(x.i);if(gq)r.push(gwShort(gq));
+  const yq=ymap?.get(x.i);if(yq)r.push(ctyShort(yq));
   const oq=omap?.get(x.i);if(oq&&(oq.x===x||oq.cb===x))r.push(oiShort(oq));
   if(slowSet.has(x))r.push('Slow (≥ '+(+$('#slow').value||1000)+' ms)');
   return r.join('; ');
@@ -2884,10 +3013,10 @@ function issuesCSV(){
   const kmap=new Map();a.ck.dropped.forEach(c=>kmap.set(c.x.i,[...(kmap.get(c.x.i)||[]),c]));
   const jmap=new Map(a.jw.bad.map(u=>[u.x.i,u])),lmap=new Map(a.lv.failed.map(c=>[c.x.i,c])),mmap=new Map(a.mx.items.map(m=>[m.x.i,mxShort(m)])),dmap=a.dp.byI,pmap=a.cs.byI,qmap=a.hj.byI,tmap=a.mt.byI,bmap=a.bh.byI,zmap=a.hz.byI,umap=a.pz.byI,rmap=new Map(),omap=a.oi.byI;
   [...a.rl.out,...a.rl.near].forEach(g=>{if(!rmap.has(g.minS.x.i))rmap.set(g.minS.x.i,g)});
-  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs,...a.hz.xs,...a.pz.xs,...[...rmap.values()].map(g=>g.minS.x),...a.oi.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
+  const rows=[...new Set([...a.fail,...a.slowL,...a.cx.to.map(c=>c.x),...a.cf.map(c=>c.x),...a.hid.map(h=>h.x),...a.ck.dropped.map(c=>c.x),...a.jw.bad.map(u=>u.x),...a.lv.failed.map(c=>c.x),...a.mx.items.map(m=>m.x),...a.dp.groups.flatMap(g=>g.xs),...a.cs.enfX,...a.cs.repX,...a.hj.xs,...a.mt.xs,...a.bh.xs,...a.hz.xs,...a.pz.xs,...[...rmap.values()].map(g=>g.minS.x),...a.oi.xs,...a.ct.xs])].sort((p,q)=>p.start-q.start||p.i-q.i);
   const head=['Finding','Status','Method','URL','Time (ms)','Server wait (ms)','Request ID','Trace IDs','Started'];
   const lines=rows.map(x=>{const rh=x.e.response?.headers,w=x.e.timings?.wait,rid=hdr(rh,'x-request-id')||hdr(rh,'cf-ray');
-    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap,omap,a.gw.byI),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
+    return [findingOf(x,slowSet,cmap,hmap,kmap,jmap,lmap,mmap,dmap,pmap,qmap,tmap,bmap,zmap,umap,rmap,omap,a.gw.byI,a.ct.byI),x.status||'ERR',x.method,red?x.host+x.path.split('?')[0]:x.url,x.status===0&&!(x.time>0)?'':Math.round(Math.max(0,x.time||0)),w>=0?Math.round(w):'',rid,idsOf(x).filter(d=>d.v!==rid).map(d=>d.name+'='+d.v).join('; '),x.e.startedDateTime||''].map(csvCell).join(',')});
   return {n:rows.length,text:'\ufeff'+[head.join(','),...lines].join('\r\n')+'\r\n'};
 }
 function downloadCSV(){
@@ -3213,6 +3342,8 @@ function makeSample(){
   const IMP=f=>['------acmeimp','Content-Disposition: form-data; name="file"; filename="'+f+'"','Content-Type: text/csv','','','------acmeimp','Content-Disposition: form-data; name="dedupe_on"','','email','------acmeimp--',''].join('\r\n');
   const ATT=['------acmeatt','Content-Disposition: form-data; name="file"; filename="checkout-bug-recording.mov"','Content-Type: video/quicktime','','','------acmeatt--',''].join('\r\n');
   const NGX413='<html>\r\n<head><title>413 Request Entity Too Large</title></head>\r\n<body>\r\n<center><h1>413 Request Entity Too Large</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n';
+  const FB400='{"error":{"code":"validation_failed","message":"rating is required","fields":{"rating":"required","comment":"required"}}}';
+  const N415='{"error":{"code":"unsupported_media_type","message":"Content-Type application/json is not supported for PATCH on this resource"}}';
   const ALB503='<html>\r\n<head><title>503 Service Temporarily Unavailable</title></head>\r\n<body>\r\n<center><h1>503 Service Temporarily Unavailable</h1></center>\r\n</body>\r\n</html>\r\n';
   const NGX='<html>\r\n<head><title>400 Request Header Or Cookie Too Large</title></head>\r\n<body>\r\n<center><h1>400 Bad Request</h1></center>\r\n<center>Request Header Or Cookie Too Large</center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n';
   const CSP="default-src 'self'; script-src 'self' https://embed.chartwell-bi.com https://chat.helpbubble.io https://cdn.statusloop.io http://cdn.legacy-widgets.net; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src * data: blob:; connect-src 'self' https://*.acmecloud.io wss://realtime.acmecloud.io wss://chat.helpbubble.io https://embed.chartwell-bi.com https://events.thirdparty-analytics.com; frame-src 'self' https://portal.payflowhq.com; frame-ancestors 'none'; report-uri https://csp.acmecloud.io/report";
@@ -3292,6 +3423,14 @@ function makeSample(){
     ini(mk('POST','https://api.acmecloud.io/graphql',200,'application/json',236,{wait:212,recv:2},{rt:'fetch',gap:30,reqH:tp('b7d9f1a3c5e7092b4d6f8a0c2e4b6d8f','2b4d6f8a0c1e3b5d'),resH:{...rlG(),'x-request-id':'req_7Hc2Q2nGs'},post:'{"operationName":"OrgUsage","variables":{"org":"org_northwind"},"query":"query OrgUsage($org: ID!) { org(id: $org) { name usage { seats storageGb } } }"}',body:'{"data":{"org":{"name":"Northwind","usage":null}},"errors":[{"message":"Cannot return null for non-nullable field Usage.seats.","path":["org","usage","seats"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}'}),{type:'script',stack:{callFrames:[fr('apiFetch',MAIN,411,17),fr('gqlQuery',MAIN,452,11),fr('loadOrgUsage',MAIN,1902,9)],parent:{description:'await',callFrames:[fr('UsageCard',MAIN,2733,6)]}}}),
     ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/invites',200,'application/json',124,{wait:156,recv:1},{rt:'fetch',gap:420,reqH:{'content-type':'application/json'},resH:{...rlG(),'x-request-id':'req_7Hc2Q9wEx'},post:'{"email":"sam@northwind.co","role":"member"}',body:'{"success":false,"code":"seat_limit_reached","message":"Seat limit reached (25 of 25). Upgrade the plan or remove a member."}'}),api('sendInvite',1755,'onInviteSubmit',2702)),
     ini(mk('GET','https://api.acmecloud.io/v2/orgs/org_northwind/integrations/slack',200,'application/json',131,{wait:88,recv:1},{rt:'fetch',gap:40,resH:{...rlG(),'x-request-id':'req_7Hc2R0kTb'},body:'{"connected":true,"error":{"code":"token_revoked","message":"The Slack token was revoked by a workspace admin."}}'}),api('loadSlackStatus',1830,'IntegrationsPanel',2790)),
+    // Two calls the API turned away because of how their body was sent. They start with the Slack status call (gap 0), so
+    // nothing after them moves. The feedback widget posts with a bare fetch() instead of the app's API client, so its
+    // JSON.stringify'd body goes out with fetch's default Content-Type, text/plain; the API's JSON parser skips it, the
+    // handler sees an empty body, and the 400 complains about the rating the customer did send. Saving notification settings
+    // sends its PATCH as plain application/json, but that endpoint follows JSON Merge Patch and lists the one type it takes in
+    // the 415's Accept-Patch header.
+    ini(mk('POST','https://api.acmecloud.io/v2/orgs/org_northwind/feedback',400,'application/json',FB400.length,{wait:41,recv:1},{rt:'fetch',st:'Bad Request',gap:0,reqH:{origin:'https://app.acmecloud.io','content-type':'text/plain;charset=UTF-8'},postMime:'text/plain;charset=UTF-8',post:'{"rating":2,"comment":"Export keeps timing out on the members list","page":"/dashboard"}',resH:{'x-request-id':'req_7Hc2R3fQa'},body:FB400}),{type:'script',stack:{callFrames:[fr('submitFeedback',MAIN,2210,11),fr('onSubmit',MAIN,2236,7)]}}),
+    ini(mk('PATCH','https://api.acmecloud.io/v2/me/notification-settings',415,'application/json',N415.length,{wait:12,recv:1},{rt:'fetch',st:'Unsupported Media Type',gap:0,reqH:{origin:'https://app.acmecloud.io','content-type':'application/json'},post:'{"email_digest":"weekly","mentions":true}',resH:{'accept-patch':'application/merge-patch+json','x-request-id':'req_7Hc2R3kWb'},body:N415}),api('saveNotificationSettings',1984,'NotificationSettings',2702)),
     // The Slack card's icon is asked for over https, but the app sits behind a load balancer that ends TLS and passes requests
     // on over http, so the app builds the redirect to the static host from the http it sees. The icon loads over plain http
     // and the page loses its padlock: mixed content, along with the legacy badge script below.
@@ -3380,7 +3519,7 @@ function makeSample(){
 }
 
 $('#sample').onclick=()=>{const s=makeSample();$('#raw').value=s;srcName='acmecloud-sample.har';load(s);setBase(makeWorkingSample(),'acmecloud-working.har',true);toast('Loaded a sample HAR from a fake SaaS dashboard, compared with one where it works')};
-$('#clear').onclick=()=>{entries=[];gwMemo=null;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;oiMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
+$('#clear').onclick=()=>{entries=[];gwMemo=null;ctyMemo=null;cxlMemo=null;mtMemo=null;bhMemo=null;netMemo=null;hzMemo=null;pzMemo=null;rlMemo=null;oiMemo=null;skewMemo=null;cspMemo=null;hjMemo=null;base=null;cmpMemo=null;cmpAll=false;hidCache=null;repCache=null;cacheMemo=null;cookieMemo=null;setupMemo=null;harInfo=null;envMemo=null;jwtMemo=null;liveMemo=null;harDoc=null;sanMemo=null;swMemo=null;initMemo=null;mixMemo=null;depMemo=null;srcName='';repF=null;repOf=new Map();query='';hostF=null;$('#raw').value='';$('#meta').textContent='';$('#copy').disabled=true;$('#csv').disabled=true;$('#san').disabled=true;$('#detailPanel').style.display='none';$('#out').innerHTML='<div class="empty"><b>Nothing loaded yet</b>Drop a HAR file, paste one, or load the sample to see it in action.</div>'};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied as Markdown')}catch{toast('Clipboard blocked by the browser')}};
 $('#csv').onclick=downloadCSV;
 $('#san').onclick=downloadSanitized;
